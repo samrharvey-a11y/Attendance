@@ -712,7 +712,6 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
   <!-- SETTINGS -->
   <section id="s-settings">
     <div class="stephead"><h2>Settings</h2></div>
-    <nav class="setjump" id="setJump"></nav>
 
     <div class="panel">
       <h2>Who goes on the list</h2>
@@ -1062,15 +1061,18 @@ function whereText(w){
 
 /* ---------- state ---------- */
 let state;
+const isSchoolDayW = s => { const w = parseISO(s).getDay(); return w>0 && w<6; };
 function seed(){
-  const today = TODAY, prevDate = addDays(today,-14);
+  const today = TODAY;
+  // the made-up data runs to the last school day, with uploads 10 and 20 school days before it
+  const dataDay = isSchoolDayW(today) ? today : schoolDaysBack(today, 1)[0], prevDate = schoolDaysBack(dataDay, 10).pop(), olderDate = schoolDaysBack(prevDate, 10).pop();
   const cur = {}, prev = {};
   const rnd = mulberry(42);
   RAW.forEach(([id,year,tutor,P,A,da]) => {
     const s = {id, name:fakeName(id), year:year||'', tutor:tutor||'', P:+P, A:+A, da: da==='Y'||da===true||da===1};
     cur[id] = s;
     if(P >= 20){
-      const gained = Math.min(A, 10, Math.round((3 + rnd()*7)*2)/2);
+      const rate = P ? A/P : 0.9, gained = Math.max(0, Math.min(A, 10, Math.round((10*rate + (rnd()-0.5)*5)*2)/2));   // recent fortnight close to their usual rate
       prev[id] = {...s, P:P-10, A:Math.max(0, Math.min(P-10, A-gained))};
     } else prev[id] = {...s};
   });
@@ -1081,7 +1083,7 @@ function seed(){
     firstListed:{}, log:[], members:{}, staff:mockStaff()
   };
   // daily uploads between the two snapshots, so streaks and off-track work
-  const days = []; for(let d=addDays(prevDate,1); d<=today; d=addDays(d,1)){ const w=parseISO(d).getDay(); if(w>0&&w<6) days.push(d); }
+  const days = []; for(let d=addDays(prevDate,1); d<=dataDay; d=addDays(d,1)){ const w=parseISO(d).getDay(); if(w>0&&w<6) days.push(d); }
   const daily = days.map(() => ({}));
   Object.keys(cur).forEach(id => {
     const c = cur[id], p0 = prev[id], dP = c.P - p0.P;
@@ -1096,7 +1098,9 @@ function seed(){
     Object.keys(cur).forEach(id => { const c = cur[id], late = ru(); const total = late < .72 ? Math.floor(ru()*4) : Math.round((c.P - c.A)*0.15 + ru()*8);
       c.u = total; const gain = Math.min(total, Math.floor(ru()*4)); prev[id].u = total - gain;
       daily.forEach((r,i) => { if(r[id]) r[id].u = total - Math.round(gain*(1 - (i+1)/daily.length)); }); }); }
-  state.uploads = [{date:prevDate, rows:prev}].concat(days.map((d,i) => ({date:d, rows:daily[i]})));
+  const older = {}, ro = mulberry(5);
+  Object.keys(prev).forEach(id => { const p0 = prev[id]; if(p0.P >= 20){ const rt = p0.P ? p0.A/p0.P : 0.9, g = Math.max(0, Math.min(p0.A, 10, Math.round((10*rt + (ro()-0.5)*5)*2)/2)); older[id] = {...p0, P:p0.P-10, A:Math.max(0, Math.min(p0.P-10, p0.A-g)), u: Math.max(0, (p0.u||0) - Math.floor(ro()*3))}; } else older[id] = {...p0}; });
+  state.uploads = [{date:olderDate, rows:older}, {date:prevDate, rows:prev}].concat(days.map((d,i) => ({date:d, rows:daily[i]})));
   { // made-up day-by-day record (the live app builds this from each day's import)
     const dates = []; for(let s = '2026-09-03'; s <= today; s = addDays(s,1)) if(isSchoolDay(s)) dates.push(s);
     const codes = {}, rd = mulberry(11);
@@ -1170,10 +1174,48 @@ function seed(){
     invalidate(); const f = infoCalc(s);
     if(f.tutorWin && !f.tutorChat) state.log.push({sid:id, type:'tutoraway', m:f.target, date:weekStart(today), staff:tutorName(s.tutor)});
   });
+  seedDemoExtras(cur, ids, sdays);
   state.log.forEach(l => l.id = l.id || uid());
   state.log.sort((a,b)=>a.date<b.date?-1:1);
   invalidate();
   save();
+}
+// extra made-up activity so every part of the showcase has something in it
+function seedDemoExtras(cur, ids, sdays){
+  const today = TODAY, st = state.settings, rw = st.rewards.map(r => r.name);
+  const leader = (y, role) => (state.staff.find(p => p.role===role && p.year===y) || {}).name || 'Vice Principal';
+  // rewards for groups, and a group of the VP's own
+  const g = id => st.groups.find(x => x.id===id);
+  if(g('da17')) g('da17').rewards = rw.slice(-2);
+  if(g('keep90')) g('keep90').rewards = rw.slice(1, 3);
+  st.groups.push({id:'y11push', name:'Year 11 push', type:'manual', goal:90, rewards:[rw[rw.length-1]]});
+  state.members.y11push = {};
+  ids.filter(id => cur[id].year==='Year 11' && cur[id].P>0 && cur[id].A/cur[id].P < 0.9).slice(0, 14).forEach(id => state.members.y11push[id] = {date:sdays[8], by:'Vice Principal', start:cur[id].A/cur[id].P*100});
+  // agreed rewards on about half the goals, and the reward given matching it
+  state.log.forEach((l, i) => { if(l.type==='goal' && i%2===0){ const opts = rewardsFor(l.m).map(r => r.name); l.reward = opts[i % opts.length]; } });
+  state.log.filter(l => l.type==='reward').forEach(l => { const gl = state.log.filter(x => x.sid===l.sid && x.type==='goal' && x.m===l.m && x.reward).pop(); if(gl) l.reward = gl.reward; });
+  // a few students who have had all their check-ins
+  ids.filter(id => (+id)%19===5).slice(0, 12).forEach((id, i) => { if(!state.log.some(l => l.sid===id && l.type==='goal')) return; [16, 12, 8].forEach(k => state.log.push({sid:id, type:'checkin', date:sdays[k], staff:leader(cur[id].year, 'pl')})); });
+  // cover: the Year 12 Pastoral Leader is off; a 9th-form tutor is off
+  const pl = y => state.staff.find(p => p.role==='pl' && p.year===y);
+  const off = pl('Year 12'), c1 = pl('Year 7'), c2 = pl('Year 8');
+  st.delegations = [];
+  if(off && c1 && c2) st.delegations.push({id:'demo1', from:{email:off.email, name:off.name, role:'pl', year:'Year 12', forms:[]}, to:[{email:c1.email, name:c1.name, pct:60}, {email:c2.email, name:c2.name, pct:40}], since:sdays[4]});
+  const f9 = [...new Set(ids.map(id => cur[id].tutor))].filter(f => /^9/.test(f) && isFormGroup(f)).sort();
+  if(f9.length >= 3) st.delegations.push({id:'demo2', from:{email:mockTutorEmail(f9[0]), name:tutorName(f9[0]), role:'tutor', year:'', forms:[f9[0]]}, to:[{email:mockTutorEmail(f9[1]), name:tutorName(f9[1]), pct:50}, {email:mockTutorEmail(f9[2]), name:tutorName(f9[2]), pct:50}], since:sdays[2]});
+  // today: colleagues have already worked through part of each list, so there are ticks, "done today" and "already seen today"
+  state.log.forEach(l => l.id = l.id || uid()); invalidate();
+  let k = 0;
+  ids.forEach(id => { const s = cur[id]; if(!(s.P > 0)) return; const f = infoCalc(s); if(!f.outstanding) return; k++;
+    const who = leader(s.year, 'pl'), t0 = Date.parse(today+'T08:40:00') + (k%40)*9*60000;
+    if(f.list==='new' && k%3===0){ const opts = rewardChoices(s, f.target||90).map(r => r.name); state.log.push({sid:id, type:'goal', m:f.target, reward:opts[k%opts.length], date:today, staff:who, t:t0}); }
+    else if(f.list==='check' && k%3===1) state.log.push({sid:id, type:'checkin', date:today, staff:who, t:t0});
+    else if(f.list==='check' && k%11===4) state.log.push({sid:id, type:'notin', date:today, staff:who, t:t0});
+    else if(f.list==='reward' && k%2===0) state.log.push({sid:id, type:'reward', m:f.activeGoal.m, reward:f.activeGoal.reward || rewardsFor(f.activeGoal.m)[0].name, date:today, staff:who, t:t0});
+  });
+  // the Attendance Manager has started today's U-code list
+  invalidate();
+  let u = 0; ids.forEach(id => { const s = cur[id]; const x = uInfo(s); if(x && x.outstanding && (u++)%3===0) state.log.push({sid:id, type: u%5===0 ? 'unotin' : 'ucheck', m:x.now, date:today, staff:'Mrs Ashworth', t:Date.parse(today+'T09:20:00') + u*120000}); });
 }
 function mockStaff(){
   const years = ['Year 7','Year 8','Year 9','Year 10','Year 11','Year 12','Year 13'];
@@ -1996,16 +2038,14 @@ function setupSettingsPanels(){
       if(!setOpen[key]) p.classList.add('closed');
     }
   });
-  $('setJump').innerHTML = panels.filter(p => p.style.display!=='none').map(p => `<button data-jumpto="${p.id}">${esc(p.querySelector(':scope > h2').textContent)}</button>`).join('')
-    + `<button class="linkish" id="setAll">${panels.every(p => !p.classList.contains('closed')) ? 'Close all' : 'Open all'}</button>`;
 }
-$('setJump').onclick = e => {
+false && (e => {
   if(e.target.id==='setAll'){ const ps = [...document.querySelectorAll('#s-settings > .panel.cp')], openAll = ps.some(p => p.classList.contains('closed'));
     ps.forEach(p => { p.classList.toggle('closed', !openAll); setOpen[p.id] = openAll; }); try { localStorage.setItem(SETOPEN_KEY, JSON.stringify(setOpen)); } catch(err){} setupSettingsPanels(); return; }
   const b = e.target.closest('[data-jumpto]'); if(!b) return;
   const p = $(b.dataset.jumpto); p.classList.remove('closed'); setOpen[p.id] = true; try { localStorage.setItem(SETOPEN_KEY, JSON.stringify(setOpen)); } catch(err){}
   p.scrollIntoView({behavior:'smooth', block:'start'});
-};
+});
 
 /* ---------- cover editor (VP) ---------- */
 let covEdit = null, covArmed = null;
