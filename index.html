@@ -823,9 +823,11 @@ body.training header{box-shadow:inset 0 -4px 0 #f2c230}
     <div class="sethead">Training</div>
     <div class="panel" id="trainPanel">
       <h2>Training mode</h2>
-      <p class="hint">Gives every member of staff made-up students in their own form or year, so they can try everything out before using it for real. While it's on, <b>nobody sees real students</b>. Practice ticks are kept separately and never touch real records. The daily import carries on as normal.</p>
-      <label class="check"><input type="checkbox" id="trainOn"> Training mode is on</label>
-      <div class="row"><label class="field">Made-up students per form<input type="number" id="trainN" min="3" max="20" value="8"></label></div>
+      <p class="hint">Lets every member of staff practise on their own lists before using the app for real. Ticks made while it's on are <b>practice ticks</b>: kept in a separate tab, never added to real records, and cleared when you're done. The daily import carries on as normal.</p>
+      <label class="check" style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="radio" name="trainSrc" value="real" checked> <span><b>Real students</b>: everyone sees their own real lists, rooms and timetables, as realistic as possible</span></label>
+      <label class="check" style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="radio" name="trainSrc" value="madeup"> <span><b>Made-up students</b>: no real names at all (useful for a demo on a projector)</span></label>
+      <div class="row" id="trainNRow" style="display:none"><label class="field">Made-up students per form<input type="number" id="trainN" min="3" max="20" value="8"></label></div>
+      <label class="check" style="display:flex;gap:8px;align-items:flex-start;margin:12px 0 4px;font-weight:600"><input type="checkbox" id="trainOn"> Training mode is on</label>
       <div class="row" style="margin-top:10px"><button class="btn danger" id="trainClear">Clear practice ticks</button></div>
       <div class="msg" id="trainMsg"></div>
     </div>
@@ -1260,7 +1262,7 @@ function bootTraining(b){
     base = {uploads:state.uploads, days:state.days, firstListed:state.firstListed, members:state.members, log:state.log.filter(l => mine.has(String(l.sid)))};
     trainCache = {key, base};
   }
-  state = {settings:b.settings, uploads:base.uploads, days:base.days, firstListed:base.firstListed, members:base.members,
+  state = {trainingSource:'madeup', settings:b.settings, uploads:base.uploads, days:base.days, firstListed:base.firstListed, members:base.members,
     log: base.log.concat(b.log || []), staff:b.staff || [], people:b.people||[], cover:{}, tutors:b.tutors||{},
     lastImport:b.lastImport||'', importError:b.importError||'', staffCodesCount: b.staffCodes ? b.staffCodes.count : 0, training:true};
   if($('trainN')) $('trainN').value = tr.perForm;
@@ -1347,7 +1349,7 @@ const noSignal = e => !navigator.onLine || /network|connection|failed to fetch|t
 function callQuiet(fn, ...args){ return new Promise((res, rej) => API.withSuccessHandler(res).withFailureHandler(rej)[fn](...args)); }
 function renderOutbox(){ const el = $('outboxNote'); if(!el) return; el.style.display = outbox.length ? '' : 'none'; el.textContent = outbox.length ? `⟳ ${outbox.length} waiting to send` : ''; }
 function addLog(entry){
-  entry.id = entry.id || uid(); entry.t = entry.t || Date.now();
+  entry.id = entry.id || uid(); entry.t = entry.t || Date.now(); if(state.training) entry.practice = true;
   state.log.push(entry); touchStudent(entry.sid); save();
   if(API){ pending++; writeSeq++;
     const sent = Object.assign({}, entry, {time: new Date(entry.t).toTimeString().slice(0,5)});
@@ -1425,7 +1427,7 @@ function bootFromServer(silent){
     if(b.error){ $('loading').classList.add('on'); $('loadingMsg').textContent = b.error; return; }
     // rebuild each day's rows from today's student details plus the compact history
     if(b.logPacked) b.log = unpackLog(b.logPacked);
-    if(b.training){
+    if(b.training && !b.training.real){
       user = b.user; viewOptions = b.viewOptions || null; bootTraining(b);
       outbox.filter(x => x.fn==='addLog').forEach(x => { if(!state.log.some(l => l.id===x.args[0].id)) state.log.push(x.args[0]); });
       normaliseState(); setTimeout(flushOutbox, 2000); TT = null; TT_META = null;
@@ -1438,6 +1440,7 @@ function bootFromServer(silent){
     const info0 = {}; (b.current||[]).forEach(s => info0[s.id] = s);
     const uploads = (b.snaps||[]).map(sn => { const rows = {}; Object.keys(sn.d).forEach(id => { const c = info0[id]; if(c) rows[id] = {...c, P:sn.d[id][0], A:sn.d[id][1], u: sn.d[id].length > 2 ? sn.d[id][2] : null}; }); return {date:sn.date, rows}; });
     state = {settings:b.settings, uploads, firstListed:b.firstListed||{}, log:b.log||[], members:b.members||{}, staff:b.staff||[], people:b.people||[], cover:b.cover||{}, days:b.days||{dates:[],codes:{}}, tutors:b.tutors||{}, lastImport:b.lastImport||'', staffCodesCount: b.staffCodes ? b.staffCodes.count : 0, importError:b.importError||''};
+    if(b.training){ state.training = true; state.trainingSource = 'real'; state.log = state.log.concat(b.practiceLog || []); }
     user = b.user; viewOptions = b.viewOptions || null;
     outbox.filter(x => x.fn==='addLog').forEach(x => { if(!state.log.some(l => l.id===x.args[0].id)) state.log.push(x.args[0]); });
     normaliseState();
@@ -2017,7 +2020,7 @@ function cardHTML({s,f,w}, done){
 const UNDO_WORD = {checkin:'Check-in', goal:'Goal', reward:'Reward', notin:'Not in', ucheck:'U-code check-in', unotin:'Not in'};
 function undoToday(id, kind){
   const s = curUpload().rows[id]; if(!s) return;
-  const todays = logsFor(id).filter(l => l.date===TODAY && l.type===kind);
+  const todays = logsFor(id).filter(l => l.date===TODAY && l.type===kind && (!state.training || l.practice));
   const mine = todays.filter(l => l.staff===user.name), pick = (mine.length ? mine : vpLike(user.role) ? todays : []).slice(-1)[0];
   const first = s.name.split(', ').reverse().join(' ');
   if(!pick){ const by = todays.length ? todays[todays.length-1].staff : 'a colleague'; lastAction = null; toast(`${UNDO_WORD[kind]||'That'} was done by ${by}, so only they can undo it.`); $('undoBtn').style.display='none'; return; }
@@ -2440,7 +2443,11 @@ $('nyGo').onclick = () => {
 function renderTraining(){
   const on = !!(state && state.training), el = $('trainBar'); document.body.classList.toggle('training', on);
   if(!el) return; el.style.display = on ? '' : 'none';
-  if(on) el.innerHTML = `<b>Training mode.</b> Every student here is made up, so practise freely: nothing you do touches real records.` + (user && vpLike(user.role) ? ' Turn it off in Settings, under Training.' : '');
+  if(on) el.innerHTML = (state.trainingSource==='real'
+    ? `<b>Training mode.</b> These are real students, but nothing you tick is saved for real: practice ticks are kept separately and cleared afterwards. Don't use it to record real conversations.`
+    : `<b>Training mode.</b> Every student here is made up, so practise freely: nothing you do touches real records.`) + (user && vpLike(user.role) ? ' Turn it off in Settings, under Training.' : '');
+  const src = document.querySelector(`input[name=trainSrc][value=${state.trainingSource||'real'}]`); if(src && on) src.checked = true;
+  if($('trainNRow')) $('trainNRow').style.display = (document.querySelector('input[name=trainSrc]:checked')||{}).value==='madeup' ? '' : 'none';
   const cb = $('trainOn'); if(cb && document.activeElement!==cb) cb.checked = on;
 }
 function renderStale(){
@@ -3381,15 +3388,20 @@ function showImportCfg(c){
 }
 function loadImportCfg(){ call('getImportConfig').then(showImportCfg).catch(()=>{}); }
 function trainMsg(c, t){ const m = $('trainMsg'); m.className = 'msg '+c; m.textContent = t; }
+const trainSource = () => (document.querySelector('input[name=trainSrc]:checked')||{}).value || 'real';
+document.querySelectorAll('input[name=trainSrc]').forEach(r => r.onchange = () => {
+  $('trainNRow').style.display = trainSource()==='madeup' ? '' : 'none';
+  if(API && state.training){ call('setTraining', {on:true, perForm:+$('trainN').value, source:trainSource()}).then(() => { trainMsg('ok','✓ Changed. Reloading…'); trainCache = null; bootFromServer(); }).catch(()=>{}); }
+});
 $('trainOn').onchange = () => {
-  const on = $('trainOn').checked, n = Math.max(3, Math.min(20, Math.round(+$('trainN').value || 8)));
-  if(on && !confirm('Everyone will see made-up students instead of real ones until you turn training mode off. Turn it on?')){ $('trainOn').checked = false; return; }
+  const on = $('trainOn').checked, n = Math.max(3, Math.min(20, Math.round(+$('trainN').value || 8))), source = trainSource();
+  if(on && !confirm(source==='real' ? 'Everyone\'s ticks will be practice ticks (not saved for real) until you turn training mode off. Turn it on?' : 'Everyone will see made-up students instead of real ones until you turn training mode off. Turn it on?')){ $('trainOn').checked = false; return; }
   if(!on && !confirm('Turn training mode off? Everyone goes back to the real students. Practice ticks are kept until you clear them.')){ $('trainOn').checked = true; return; }
-  if(!API){ state.training = on; save(); renderAll(); trainMsg('ok', on ? '✓ Training mode is on. (In this showcase every student is already made up.)' : '✓ Training mode is off.'); return; }
+  if(!API){ state.training = on; state.trainingSource = 'madeup'; save(); renderAll(); trainMsg('ok', on ? '✓ Training mode is on. (In this showcase every student is already made up.)' : '✓ Training mode is off.'); return; }
   trainMsg('info', 'Saving…');
-  call('setTraining', {on, perForm:n}).then(() => { trainMsg('ok', on ? '✓ Training mode is on. Everyone will see made-up students next time they open or refresh the app.' : '✓ Training mode is off. Everyone is back on the real students.'); bootFromServer(); }).catch(()=>{});
+  call('setTraining', {on, perForm:n, source}).then(() => { trainMsg('ok', on ? '✓ Training mode is on. It applies to everyone next time they open or refresh the app.' : '✓ Training mode is off. Everyone is back on the real students.'); bootFromServer(); }).catch(()=>{});
 };
-$('trainN').onchange = () => { if(!API || !state.training) return; call('setTraining', {on:true, perForm:+$('trainN').value}).then(() => { trainMsg('ok','✓ Changed. Reloading…'); bootFromServer(); }).catch(()=>{}); };
+$('trainN').onchange = () => { if(!API || !state.training) return; call('setTraining', {on:true, perForm:+$('trainN').value, source:trainSource()}).then(() => { trainMsg('ok','✓ Changed. Reloading…'); bootFromServer(); }).catch(()=>{}); };
 $('trainClear').onclick = () => {
   if(!confirm('Clear every practice tick, for everyone? Real records are not affected.')) return;
   if(!API){ trainMsg('ok','✓ Nothing to clear in this showcase.'); return; }
