@@ -2366,7 +2366,7 @@ function renderPatternsTab(){
   const acc = {}, add = (k, v) => { const a = acc[k] || (acc[k] = [0,0]); a[0] += v; a[1]++; };
   rec.forEach(r => { const y = r.s.year||'No year', fm = r.s.tutor;
     for(let i = 0; i < win.length; i++){ const ch = r.c[i], v = DAY_MISS[ch]; if(v === undefined) continue; const w = wd[i];
-      add('y|'+y+'|'+w, v); add('y|'+y+'|*', v); add('y|All|'+w, v); add('y|All|*', v); add('f|'+fm+'|'+w, v); add('f|'+fm+'|*', v); add('d|'+i, v); } });
+      add('y|'+y+'|'+w, v); add('y|'+y+'|*', v); add('y|All|'+w, v); add('y|All|*', v); add('d|'+i, v); } });
   const got = k => { const a = acc[k]; return a && a[1] ? {pct: a[0]/a[1]*100, n: a[1]} : null; };
   const years = [...new Set(scope.map(s => s.year||'No year'))].sort((a,b) => yearNum(a)-yearNum(b));
   const f1 = v => v==null ? '' : v.toFixed(1)+'%';
@@ -2380,14 +2380,6 @@ function renderPatternsTab(){
   const perDay = win.map((dt, i) => ({dt, c: got('d|'+i)})).filter(x => x.c && x.c.n >= 5).sort((a,b) => b.c.pct - a.c.pct);
   const worst = `<div class="panel"><h2>Worst days</h2><p class="hint">The school days with the most sessions missed.</p>
     <table class="plaint">${perDay.slice(0, 6).map(x => `<tr><td>${nice(x.dt)}</td><td class="num">${f1(x.c.pct)} missed</td><td class="cellmeta">${closedOn(addDays(x.dt, parseISO(x.dt).getDay()===5?3:1)) ? 'before a holiday' : closedOn(addDays(x.dt, parseISO(x.dt).getDay()===1?-3:-1)) ? 'after a holiday' : ''}</td></tr>`).join('')}</table></div>`;
-  // 3. form hot spots
-  const forms = [...new Set(scope.map(s => s.tutor))].filter(isFormGroup);
-  const spots = [];
-  forms.forEach(fm => { const all = got('f|'+fm+'|*'); if(!all) return;
-    [1,2,3,4,5].forEach(w => { const c = got('f|'+fm+'|'+w); if(c && c.n >= 20 && c.pct >= 8 && c.pct >= 1.5*all.pct) spots.push({fm, w, pct:c.pct, avg:all.pct}); }); });
-  spots.sort((a,b) => b.pct/b.avg - a.pct/a.avg);
-  const hot = `<div class="panel"><h2>Form hot spots</h2><p class="hint">Forms with a weekday well above their usual absence.</p>
-    ${spots.length ? `<table class="plaint">${spots.slice(0, 10).map(x => `<tr><td><b>${esc(x.fm)}</b> on ${DAYNAME[x.w]}s</td><td class="num">${f1(x.pct)} missed</td><td class="cellmeta">usually ${f1(x.avg)}${tutorKnown(x.fm)?' · '+esc(tutorName(x.fm)):''}</td></tr>`).join('')}</table>` : '<p class="cellmeta">Nothing stands out.</p>'}</div>`;
   // 4. weekly trend, all / DA / not DA
   const weeks = []; dates.forEach((dt, i) => { const ws = weekStart(dt); let w = weeks[weeks.length-1]; if(!w || w.ws!==ws){ w = {ws, idx:[]}; weeks.push(w); } w.idx.push(i); });
   const allRec = scope.map(s => ({s, c: d.codes[String(s.id)]||''}));
@@ -2420,7 +2412,7 @@ function renderPatternsTab(){
   const people = `<div class="panel"><h2>Students by pattern</h2><p class="hint">Tap a pattern, then a student to open their panel and calendar.</p>
     <div class="chips">${famKeys.map(k => `<button class="chip${k===pick?' on':''}" data-ptk="${esc(k)}">${esc(k)} <b>${fam[k].length}</b></button>`).join('')}</div>
     ${list.length ? `<div class="scroll" style="max-height:420px;margin-top:10px"><table class="plaint ptlist"><thead><tr><th>Student</th><th>Year</th><th>Form</th><th>Attendance</th><th>Pattern</th></tr></thead><tbody>${list.map(x => `<tr data-id="${esc(x.s.id)}"><td><b>${esc(x.s.name)}</b><div class="ptmob cellmeta">${esc(x.tg.text)}</div></td><td>${esc(x.s.year||'')}</td><td>${esc(x.s.tutor)}</td><td class="num">${fmtPct(info(x.s).p)} ${trendTag(info(x.s))}</td><td>${esc(x.tg.text)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="cellmeta">No patterns stand out yet.</p>'}</div>`;
-  $('ptBody').innerHTML = people + `<div class="twocol">${heat}${trend}</div><div class="twocol">${worst}${hot}</div>` + effects;
+  $('ptBody').innerHTML = people + `<div class="twocol">${heat}${trend}</div>${worst}` + effects;
 }
 $('ptBody').onclick = e => { const k = e.target.closest('[data-ptk]'); if(k){ ptPick = k.dataset.ptk; renderPatternsTab(); return; } const r = e.target.closest('tr[data-id]'); if(r) openStudent(r.dataset.id); };
 
