@@ -1597,7 +1597,10 @@ function patternsOf(s){
     });
     if(best && !dayFlag) add('tt', best.sub+' days', `More often off on days with ${best.sub} (${best.when.slice(0,3).join(', ')}): ${best.nOn} of ${best.n}`, 2);
     if(dayFlag){   // say what is on that day
-      const subs = ['P1','P2','P3','P4','P5'].map(pk => ({pk, sub: subjectOf(lessonFor(s, dayFlag, pk))})).filter(x => x.sub && subjDays[x.sub] && subjDays[x.sub].days.size <= 2);
+      // name a lesson only if it is on few days AND she also misses its other days (a lesson she attends on Thursday can't explain Wednesdays)
+      const flagR = (ds.find(x => x.w===dayFlag)||{}).r || 0;
+      const subs = ['P1','P2','P3','P4','P5'].map(pk => ({pk, sub: subjectOf(lessonFor(s, dayFlag, pk))}))
+        .filter(x => x.sub && subjDays[x.sub] && subjDays[x.sub].days.size <= 2 && [...subjDays[x.sub].days].every(w => w===dayFlag || ((ds.find(y => y.w===w)||{}).r || 0) >= 0.5*flagR));
       const tg = res.tags.find(x => x.key==='day'+dayFlag);
       if(subs.length && tg) tg.text += ` (${DAYNAME[dayFlag]}s have ${subs.slice(0,2).map(x => x.sub+' '+x.pk).join(' and ')})`;
     }
