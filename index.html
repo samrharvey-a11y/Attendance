@@ -512,6 +512,16 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
 .ttdots i{width:7px;height:7px;border-radius:50%;background:#dfe2e8}
 .ttdots i.on{background:var(--accent)}
 
+.factrow{display:flex;flex-direction:column;gap:4px;font-size:13.5px;margin:4px 0 8px}
+.risktag{font-size:11.5px;font-weight:700;color:var(--bad);background:var(--bad-soft);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.cmpbox{margin-top:8px;padding:8px 12px;border-radius:8px;background:#f7f8fb;border:1px solid var(--line);font-size:13.5px;color:var(--ink)}
+.ok-t{color:var(--ok);font-weight:600}
+
+.sethead{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:18px 2px 8px}
+.stephead + .sethead{margin-top:4px}
+
+.outbox{background:var(--gold);color:#3a2b00;font-weight:700;border-radius:999px;padding:3px 10px;font-size:12.5px;white-space:nowrap;margin-right:6px}
+
 /* sign-in */
 #login{position:fixed;inset:0;z-index:100;background:var(--bg);overflow:auto;display:none}
 #login.on{display:block}
@@ -576,7 +586,7 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
     <button data-s="monitor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Monitoring</button>
     <button data-s="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
   </nav>
-  <div class="userchip"><select id="viewAs" title="See the app as someone else would" style="display:none"></select><span id="meLabel"></span><button class="signout" id="signOut">Sign out</button></div>
+  <div class="userchip"><select id="viewAs" title="See the app as someone else would" style="display:none"></select><span id="outboxNote" class="outbox" style="display:none" title="Saved on this device; they send automatically when there is signal"></span><span id="meLabel"></span><button class="signout" id="signOut">Sign out</button></div>
 </header>
 
 <main>
@@ -701,7 +711,7 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
     </div>
     <div class="panel">
       <h2>By year group</h2>
-      <p class="hint">Change is in percentage points since the last upload.</p>
+      <p class="hint">↑ and ↓ count students on the list whose last 2 weeks are better or worse than the 2 weeks before (by at least a day).</p>
       <div class="scroll"><table id="mYear"></table></div>
     </div>
     <details class="panel"><summary>More detail</summary>
@@ -722,6 +732,33 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
   <section id="s-settings">
     <div class="stephead"><h2>Settings</h2></div>
 
+    <div class="sethead">Day to day</div>
+    <div class="panel">
+      <h2>Groups</h2>
+      <p class="hint">Automatic groups fill themselves from each day's figures, in every year group. Manual groups are the VP's choice: add students from the Students table (tick them, then "Add to group"), from a student's panel, or with <b>Add from a list</b> (paste names or choose a spreadsheet).</p>
+      <div id="grpEdit"></div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="grpAdd">Add a group</button><span class="hint" id="grpSetHint" style="margin:0"></span></div>
+    </div>
+    <div class="panel" id="coverPanel">
+      <h2>Cover for absent staff</h2>
+      <p class="hint">If someone is off for a while, share their students between other staff. Each student is given to one person, by percentage, and stays with them until the cover ends. The students show up in that person's lists marked <span class="covtag">Covering</span>. A Learning or Pastoral Leader's year can go to other leaders; a tutor's form can go to other tutors.</p>
+      <div id="covList"></div>
+      <div id="covForm"></div>
+    </div>
+    <div class="panel" id="uploadPanel">
+      <h2>Upload data</h2>
+      <p class="hint">Upload the tracker export (<b>StudentId, LastName, FirstName, YearGroup, RegGroup, SessionsPresent, SessionsPossible, PP, U</b>). Choose the Excel file, or copy the rows with the headings and paste them here. Sessions are halved to give days, and FSM is used as DA. Set "Correct up to" to the date the figures are from.</p>
+      <textarea id="paste" rows="3" placeholder="Paste rows here"></textarea>
+      <div class="row" style="margin-top:10px">
+        <label class="field" style="flex-direction:row;align-items:center;gap:8px">Correct up to<input type="date" id="upDate"></label>
+        <span class="grow"></span>
+        <label class="btn">Choose file<input type="file" id="csvFile" accept=".xlsx,.xls,.csv,.txt"></label>
+        <button class="btn primary" id="doPaste">Upload</button>
+      </div>
+      <div class="msg" id="upMsg"></div>
+      <p class="hint" id="upHist" style="margin:0"></p>
+    </div>
+    <div class="sethead">How the lists work</div>
     <div class="panel">
       <h2>Who goes on the list</h2>
       <label class="radio"><input type="radio" name="tmode" value="pct"> Below <input type="number" id="tPct" min="1" max="100" step="1">% attendance</label>
@@ -737,7 +774,6 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
       <label class="radio">Tutors see students <input type="number" id="tutorDays" min="0.5" step="0.5"> days or fewer from a milestone</label>
       <label class="radio">Declining when attendance drops <input type="number" id="offDrop" min="0.1" step="0.1"> points or more since they were last seen</label>
     </div>
-
     <div class="panel">
       <h2>U codes (Attendance Manager)</h2>
       <p class="hint">Uses the <b>U</b> column in the attendance file, which is a running total. The app subtracts the total on the start date to count U codes since then.</p>
@@ -748,35 +784,12 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
       <button class="btn small" id="uStepAdd">Add a check-in</button>
       <p class="hint" id="uMsg" style="margin-top:10px"></p>
     </div>
-
-    <div class="panel">
-      <h2>Groups</h2>
-      <p class="hint">Automatic groups fill themselves from each day's figures, in every year group. Manual groups are the VP's choice: add students from the Students table (tick them, then "Add to group"), from a student's panel, or with <b>Add from a list</b> (paste names or choose a spreadsheet).</p>
-      <div id="grpEdit"></div>
-      <div class="row" style="margin-top:10px"><button class="btn" id="grpAdd">Add a group</button><span class="hint" id="grpSetHint" style="margin:0"></span></div>
-    </div>
-
     <div class="panel">
       <h2>Rewards</h2>
       <p class="hint">Staff pick one of these when they log a reward. "From" is the lowest milestone it can be given for.</p>
       <div class="scroll"><table class="edit-table" id="rwTable"></table></div>
       <div class="row" style="margin-top:10px"><button class="btn" id="rwAdd">Add a reward</button></div>
     </div>
-
-    <div class="panel">
-      <h2>Staff roles</h2>
-      <p class="hint">Learning leaders and pastoral leaders see their own year group. Everyone else is a tutor: they're matched to their form from the staff codes below, or pick one if they aren't in the list.</p>
-      <div class="scroll"><table class="edit-table" id="staffTable"></table></div>
-      <div class="row" style="margin-top:10px"><button class="btn" id="staffAdd">Add a person</button><span class="grow"></span><span class="hint" id="staffMsg" style="margin:0"></span></div>
-    </div>
-
-    <div class="panel" id="coverPanel">
-      <h2>Cover for absent staff</h2>
-      <p class="hint">If someone is off for a while, share their students between other staff. Each student is given to one person, by percentage, and stays with them until the cover ends. The students show up in that person's lists marked <span class="covtag">Covering</span>. A Learning or Pastoral Leader's year can go to other leaders; a tutor's form can go to other tutors.</p>
-      <div id="covList"></div>
-      <div id="covForm"></div>
-    </div>
-
     <div class="panel">
       <h2>School year</h2>
       <div class="row" style="margin:6px 0 4px">
@@ -791,31 +804,13 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
         <label class="radio" style="margin-top:12px"><input type="checkbox" id="useManual"> Use <input type="number" id="manualDays" min="0" step="1"> days left instead of the calendar</label>
       </details>
     </div>
-
-    <div class="panel" id="scPanel">
-      <h2>Staff codes</h2>
-      <p class="hint" id="scStatus"></p>
-      <p class="hint">Upload the staff code list (Staff Code, Full Name) as the Word file, a spreadsheet, or paste it below. Tutors are matched to the forms with their code in the name, e.g. 10BRN or 11HLC/PLN, using emails worked out from the name (Mrs J Smith → j.smith@rainford.org.uk). Tutors who aren't matched pick from the forms that have no tutor.</p>
-      <textarea id="scPaste" rows="3" placeholder="Or paste the table here (Staff Code, Full Name)"></textarea>
-      <div class="row" style="margin-top:10px">
-        <label class="btn">Choose file<input type="file" id="scFile" accept=".docx,.xlsx,.xls,.csv"></label>
-        <button class="btn" id="scPasteGo">Check pasted list</button>
-      </div>
-      <div class="msg" id="scMsg"></div>
-      <details id="scUnBox" style="display:none"><summary id="scUnSum"></summary><p class="cellmeta" id="scUnList" style="margin:6px 0 0"></p></details>
-      <div class="row" style="margin-top:10px"><button class="btn primary" id="scSave" style="display:none">Save staff codes</button></div>
+    <div class="panel">
+      <h2>Staff roles</h2>
+      <p class="hint">Learning leaders and pastoral leaders see their own year group. Everyone else is a tutor: they're matched to their form from the staff codes below, or pick one if they aren't in the list.</p>
+      <div class="scroll"><table class="edit-table" id="staffTable"></table></div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="staffAdd">Add a person</button><span class="grow"></span><span class="hint" id="staffMsg" style="margin:0"></span></div>
     </div>
-
-    <div class="panel" id="ttPanel">
-      <h2>Timetable</h2>
-      <p class="hint" id="ttStatus"></p>
-      <p class="hint">Upload both Synergy exports: the <b>student timetable</b> (Full Name, Year Group, Reg Group, Class 1, Class 2…) and the <b>whole-school period timetable</b>. Choose both at once, or one after the other. Only needed when the timetable changes.</p>
-      <label class="btn primary">Choose timetable files<input type="file" id="ttFiles" accept=".xlsx,.xls" multiple></label>
-      <div class="msg" id="ttMsg"></div>
-      <details id="ttUnBox" style="display:none"><summary id="ttUnSum"></summary><p class="cellmeta" id="ttUnList" style="margin:6px 0 0"></p></details>
-      <div class="row" style="margin-top:10px"><button class="btn primary" id="ttSave" style="display:none">Save this timetable</button></div>
-    </div>
-
+    <div class="sethead">Data and set-up (one-off)</div>
     <div class="panel" id="importPanel" style="display:none">
       <h2>Synergy import</h2>
       <p class="hint">The app can fetch the Tracker-Milestones report from Synergy by itself every school morning, so nobody has to upload it. The password is stored in the script's private settings and never shown again.</p>
@@ -834,19 +829,38 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
       <label class="radio" style="margin-top:6px"><input type="checkbox" id="impDaily"> Import automatically every school day at <input type="time" id="impTime" value="18:00" step="300"></label>
       <p class="hint" style="margin:2px 0 0">Choose a time after the afternoon register (after 3:30pm), so each import covers one whole day and the app can record who missed which day. Before 8:50am also works: it counts for the previous school day. Imports during the school day still update the figures but aren't used for the day-by-day record. Google runs it within about 15 minutes of the time you choose.</p>
     </div>
-
-    <div class="panel" id="uploadPanel">
-      <h2>Upload data</h2>
-      <p class="hint">Upload the tracker export (<b>StudentId, LastName, FirstName, YearGroup, RegGroup, SessionsPresent, SessionsPossible, PP, U</b>). Choose the Excel file, or copy the rows with the headings and paste them here. Sessions are halved to give days, and FSM is used as DA. Set "Correct up to" to the date the figures are from.</p>
-      <textarea id="paste" rows="3" placeholder="Paste rows here"></textarea>
+    <div class="panel" id="scPanel">
+      <h2>Staff codes</h2>
+      <p class="hint" id="scStatus"></p>
+      <p class="hint">Upload the staff code list (Staff Code, Full Name) as the Word file, a spreadsheet, or paste it below. Tutors are matched to the forms with their code in the name, e.g. 10BRN or 11HLC/PLN, using emails worked out from the name (Mrs J Smith → j.smith@rainford.org.uk). Tutors who aren't matched pick from the forms that have no tutor.</p>
+      <textarea id="scPaste" rows="3" placeholder="Or paste the table here (Staff Code, Full Name)"></textarea>
       <div class="row" style="margin-top:10px">
-        <label class="field" style="flex-direction:row;align-items:center;gap:8px">Correct up to<input type="date" id="upDate"></label>
-        <span class="grow"></span>
-        <label class="btn">Choose file<input type="file" id="csvFile" accept=".xlsx,.xls,.csv,.txt"></label>
-        <button class="btn primary" id="doPaste">Upload</button>
+        <label class="btn">Choose file<input type="file" id="scFile" accept=".docx,.xlsx,.xls,.csv"></label>
+        <button class="btn" id="scPasteGo">Check pasted list</button>
       </div>
-      <div class="msg" id="upMsg"></div>
-      <p class="hint" id="upHist" style="margin:0"></p>
+      <div class="msg" id="scMsg"></div>
+      <details id="scUnBox" style="display:none"><summary id="scUnSum"></summary><p class="cellmeta" id="scUnList" style="margin:6px 0 0"></p></details>
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="scSave" style="display:none">Save staff codes</button></div>
+    </div>
+    <div class="panel" id="ttPanel">
+      <h2>Timetable</h2>
+      <p class="hint" id="ttStatus"></p>
+      <p class="hint">Upload both Synergy exports: the <b>student timetable</b> (Full Name, Year Group, Reg Group, Class 1, Class 2…) and the <b>whole-school period timetable</b>. Choose both at once, or one after the other. Only needed when the timetable changes.</p>
+      <label class="btn primary">Choose timetable files<input type="file" id="ttFiles" accept=".xlsx,.xls" multiple></label>
+      <div class="msg" id="ttMsg"></div>
+      <details id="ttUnBox" style="display:none"><summary id="ttUnSum"></summary><p class="cellmeta" id="ttUnList" style="margin:6px 0 0"></p></details>
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="ttSave" style="display:none">Save this timetable</button></div>
+    </div>
+    <div class="sethead">End of the year</div>
+    <div class="panel" id="yearPanel">
+      <h2>Start a new school year</h2>
+      <p class="hint">Do this once, after the last day of the summer term. It copies this year's records (every check-in, goal and reward, the day-by-day record, group members and attendance history) into <b>Archive</b> tabs in the Google Sheet, then clears them, so everyone starts the new year with empty lists. Groups, rewards, check-in plans and staff are kept. Holidays, cover and the U-code start date are cleared, and the last day moves on a year.</p>
+      <label class="field" style="max-width:240px">Name for the archive<input type="text" id="nyLabel" placeholder="2026-27"></label>
+      <label class="radio"><input type="checkbox" id="nyMove" checked> Move Learning and Pastoral Leaders up a year with their students (Year 13 leaders are left blank to set)</label>
+      <label class="radio"><input type="checkbox" id="nyForms"> Tutors choose their form again (if form names change over the summer)</label>
+      <label class="field" style="max-width:320px;margin-top:8px">Type <b>NEW YEAR</b> to confirm<input type="text" id="nyConfirm" autocomplete="off"></label>
+      <div class="row" style="margin-top:10px"><button class="btn danger" id="nyGo" disabled>Archive this year and start a new one</button></div>
+      <p class="msg" id="nyMsg"></p>
     </div>
 
     <details class="panel" id="mockPanel"><summary>Mock-up controls</summary>
@@ -857,6 +871,7 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
       </div>
       <div class="row" style="margin-top:14px"><button class="btn danger" id="resetDemo">Reset the mock-up to its starting data</button></div>
     </details>
+  
   </section>
 </main>
 
@@ -1263,16 +1278,44 @@ function serverError(e){ toast('⚠ Not saved: ' + (e && e.message ? e.message :
 let pending = 0, writeSeq = 0, lastFetch = 0;
 function call(fn, ...args){ pending++; writeSeq++;
   return new Promise((res, rej) => API.withSuccessHandler(r => { pending--; res(r); }).withFailureHandler(e => { pending--; serverError(e); rej(e); })[fn](...args)); }
+const OUTBOX_KEY = 'attendanceMilestones.outbox';
+let outbox = (() => { try { return JSON.parse(localStorage.getItem(OUTBOX_KEY)||'[]'); } catch(e){ return []; } })();
+const saveOutbox = () => { try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(outbox)); } catch(e){} renderOutbox(); };
+const noSignal = e => !navigator.onLine || /network|connection|failed to fetch|timed? ?out|HTTP 0|offline/i.test(String(e && e.message || e));
+function callQuiet(fn, ...args){ return new Promise((res, rej) => API.withSuccessHandler(res).withFailureHandler(rej)[fn](...args)); }
+function renderOutbox(){ const el = $('outboxNote'); if(!el) return; el.style.display = outbox.length ? '' : 'none'; el.textContent = outbox.length ? `⟳ ${outbox.length} waiting to send` : ''; }
 function addLog(entry){
-  entry.id = entry.id || uid();
-  state.log.push(entry); invalidate(); save();
-  if(API) call('addLog', entry).catch(() => { const i = state.log.indexOf(entry); if(i>=0) state.log.splice(i,1); renderAll(); });
+  entry.id = entry.id || uid(); entry.t = entry.t || Date.now();
+  state.log.push(entry); touchStudent(entry.sid); save();
+  if(API){ pending++; writeSeq++;
+    const sent = Object.assign({}, entry, {time: new Date(entry.t).toTimeString().slice(0,5)});
+    callQuiet('addLog', sent).then(() => { pending--; }).catch(e => { pending--;
+      if(noSignal(e)){ outbox.push({fn:'addLog', args:[sent]}); saveOutbox(); toast('No signal: saved on this device. It will send when you are back online.'); }
+      else { serverError(e); const i = state.log.indexOf(entry); if(i>=0) state.log.splice(i,1); renderAll(); } }); }
   return entry;
 }
 function removeLog(entry){
-  const i = state.log.indexOf(entry); if(i>=0) state.log.splice(i,1); invalidate(); save();
-  if(API && entry.id) call('removeLog', entry.id);
+  const i = state.log.indexOf(entry); if(i>=0) state.log.splice(i,1); touchStudent(entry.sid); save();
+  if(!API || !entry.id) return;
+  const q = outbox.findIndex(x => x.fn==='addLog' && x.args[0].id===entry.id);
+  if(q >= 0){ outbox.splice(q, 1); saveOutbox(); return; }   // never sent, so nothing to undo on the server
+  callQuiet('removeLog', entry.id).catch(e => { if(noSignal(e)){ outbox.push({fn:'removeLog', args:[entry.id]}); saveOutbox(); } else serverError(e); });
 }
+let flushing = false;
+async function flushOutbox(){
+  if(!API || flushing || !outbox.length || !navigator.onLine) return;
+  flushing = true; let sent = 0;
+  try {
+    while(outbox.length){
+      const item = outbox[0];
+      try { await callQuiet(item.fn, ...item.args); outbox.shift(); sent++; saveOutbox(); }
+      catch(e){ if(noSignal(e)) break; outbox.shift(); saveOutbox(); serverError(e); }
+    }
+  } finally { flushing = false; }
+  if(sent) toast(`✓ Sent ${sent} saved change${sent===1?'':'s'}`);
+}
+setInterval(flushOutbox, 20000);
+window.addEventListener('online', () => setTimeout(flushOutbox, 1500));
 function saveSettings(){ save(); if(API) call('saveSettings', state.settings); }
 function setTargets(ids, on, group){   // one request for any number of students
   group = group || 'da17';
@@ -1288,6 +1331,25 @@ function setTargets(ids, on, group){   // one request for any number of students
   return changes.length;
 }
 function saveStaff(){ save(); if(API) call('saveStaff', state.staff); }
+// the server packs the log and the history tightly; turn them back into the usual shapes
+const LOG_KINDS = ['checkin','goal','reward','tutor','tutoraway','notin','ucheck','unotin'];
+function unpackLog(pk){
+  const base = parseISO(pk.base);
+  return pk.rows.map((r, i) => { const d = new Date(base); d.setDate(d.getDate() + r[0]);
+    const l = {id: r[8] || ('o'+i), date: iso(d), sid: String(r[1]), type: LOG_KINDS[r[2]], staff: pk.staff[r[3]]};
+    if(r[4]) l.time = r[4]; if(r[5]!=null && r[5]!=='') l.m = +r[5]; if(r[6]) l.reward = r[6]; if(r[7]) l.note = r[7];
+    return l; });
+}
+function unpackSnaps(pk){
+  const out = []; let P = null, A = null, U = null;
+  pk.days.forEach(day => {
+    if(day.step == null){ P = day.P.slice(); A = day.A.slice(); U = day.U.slice(); }
+    else for(let i = 0, k = 0; i < pk.ids.length; i++, k += 3){ P[i] += parseInt(day.step[k], 36)/2; A[i] += parseInt(day.step[k+1], 36)/2; if(U[i]!=null) U[i] += parseInt(day.step[k+2], 36); }
+    const d = {}; pk.ids.forEach((id, i) => { if(P[i]!=null) d[id] = U[i]==null ? [P[i], A[i]] : [P[i], A[i], U[i]]; });
+    out.push({date: day.date, d});
+  });
+  return out;
+}
 function bootFromServer(silent){
   const seq = writeSeq, who = user && user.email;
   if(!silent) $('loading').classList.add('on');
@@ -1300,11 +1362,15 @@ function bootFromServer(silent){
     $('loading').classList.remove('on');
     if(b.error){ $('loading').classList.add('on'); $('loadingMsg').textContent = b.error; return; }
     // rebuild each day's rows from today's student details plus the compact history
+    if(b.logPacked) b.log = unpackLog(b.logPacked);
+    if(b.snapsPacked) b.snaps = unpackSnaps(b.snapsPacked);
     const info0 = {}; (b.current||[]).forEach(s => info0[s.id] = s);
     const uploads = (b.snaps||[]).map(sn => { const rows = {}; Object.keys(sn.d).forEach(id => { const c = info0[id]; if(c) rows[id] = {...c, P:sn.d[id][0], A:sn.d[id][1], u: sn.d[id].length > 2 ? sn.d[id][2] : null}; }); return {date:sn.date, rows}; });
     state = {settings:b.settings, uploads, firstListed:b.firstListed||{}, log:b.log||[], members:b.members||{}, staff:b.staff||[], people:b.people||[], cover:b.cover||{}, days:b.days||{dates:[],codes:{}}, tutors:b.tutors||{}, lastImport:b.lastImport||'', staffCodesCount: b.staffCodes ? b.staffCodes.count : 0, importError:b.importError||''};
     user = b.user; viewOptions = b.viewOptions || null;
+    outbox.filter(x => x.fn==='addLog').forEach(x => { if(!state.log.some(l => l.id===x.args[0].id)) state.log.push(x.args[0]); });
     normaliseState();
+    setTimeout(flushOutbox, 2000);
     TT = b.tt ? buildTT(b.tt.classes, b.tt.map) : null; TT_META = b.tt ? b.tt.meta : null;
     if(user.role==='tutor' && !(user.forms||[]).length && !user.viewing && (b.forms||[]).length){ $('loading').classList.remove('on'); showFormPicker(b.forms||[]); return; }   // pick a form first: until then they can see no students
     if(!state.uploads.length){
@@ -1328,6 +1394,7 @@ function refreshSafe(){
   if($('s-settings').classList.contains('on')) return false;
   if($('login').classList.contains('on') || $('loading').classList.contains('on')) return false;
   if(typeof covEdit!=='undefined' && covEdit) return false;
+  if(outbox.length) return false;   // send the held saves first
   return true;
 }
 function refreshNow(){ if(API && user && !pending && refreshSafe()) bootFromServer(true); }
@@ -1358,6 +1425,24 @@ function prevUploadCalc(){
   return u.filter(x => x.date <= cutoff).pop() || u[0];
 }
 function weekStart(s){ const d = parseISO(s); d.setDate(d.getDate() - ((d.getDay()+6)%7)); return iso(d); }
+// attendance % between two dates from the running totals: days present ÷ days possible in that window only
+function rateBetween(s, from, to){
+  const u0 = uploadOn(from); if(!u0 || u0.date > from) return null;
+  const u1 = to ? uploadOn(to) : curUpload(); if(!u1 || u1.date <= u0.date) return null;
+  const a = u0.rows[s.id], b = u1.rows[s.id]; if(!a || !b) return null;
+  const dP = b.P - a.P, dA = b.A - a.A; if(dP < 2) return null;
+  return {pct: Math.max(0, Math.min(100, dA/dP*100)), a: dA, p: dP, from: u0.date, to: u1.date};
+}
+// before vs since a date: the same number of school days either side (at least 5, at most 20); before falls back to the year so far
+function beforeAfter(s, date){
+  const after = rateBetween(s, date); if(!after) return null;
+  const n = Math.max(5, Math.min(20, Math.round(after.p))), startB = schoolDaysBack(date, n).pop();
+  let before = rateBetween(s, startB, date), label = 'the '+n+' school days before';
+  if(!before){ const u0 = uploadOn(date), r = u0 && u0.date <= date ? u0.rows[s.id] : null; if(r && r.P > 0){ before = {pct: r.A/r.P*100, a: r.A, p: r.P}; label = 'the year before that'; } }
+  if(!before) return null;
+  const diffDays = (after.pct - before.pct)/100 * after.p;
+  return {before, after, label, diff: after.pct - before.pct, dir: diffDays >= 1 ? 'up' : diffDays <= -1 ? 'down' : 'flat'};
+}
 function uploadOn(date){ if(UPON.has(date)) return UPON.get(date); const u = state.uploads; const r = u.filter(x => x.date <= date).pop() || u[0]; UPON.set(date, r); return r; }
 function streakDays(id){
   const u = state.uploads; let days = 0, capped = false;
@@ -1392,6 +1477,15 @@ const fmtDays = d => d===1 ? '1 day' : (String(d).replace('.5','½')+' days').re
 /* ---------- speed: work each figure out once per redraw ---------- */
 let INFO = new Map(), LOGIDX = null, UPON = new Map(), MEMO = {};
 function invalidate(){ INFO = new Map(); LOGIDX = null; UPON = new Map(); MEMO = {}; }
+// a log entry only changes one student: refresh just them, and let the next redraw skip the full reset
+let lightRedraw = false;
+function touchStudent(sid){
+  const k = String(sid);
+  [...INFO.keys()].forEach(x => { if(String(x)===k) INFO.delete(x); });
+  if(LOGIDX) LOGIDX.set(k, state.log.filter(l => String(l.sid)===k));
+  delete MEMO['pat:'+sid]; delete MEMO['u:'+sid]; delete MEMO['pat:'+k]; delete MEMO['u:'+k];
+  lightRedraw = true;
+}
 function logsFor(id){
   if(!LOGIDX){ LOGIDX = new Map(); state.log.forEach(l => { const k = String(l.sid); if(!LOGIDX.has(k)) LOGIDX.set(k, []); LOGIDX.get(k).push(l); }); }
   return LOGIDX.get(String(id)) || [];
@@ -1489,6 +1583,11 @@ function infoCalc(s){
   // attendance in the last two weeks on its own (days attended / days possible in that window), so it reads the same all year
   const dP = prev ? s.P - prev.P : 0, dA = prev ? s.A - prev.A : 0;
   const recent = prev && dP > 0 ? {pct: Math.max(0, Math.min(100, dA/dP*100)), a: Math.max(0, dA), p: dP, from: prevUpload().date} : null;
+  const sinceFirst = contacts.length ? beforeAfter(s, contacts[0].date) : null;
+  // projected finish: carry on at the recent rate (or the year's) for the school days left
+  const Lp = daysLeft(), rr = (recent ? recent.pct : p) / 100;
+  const proj = p!=null && s.P > 0 ? {pct: (s.A + rr*Lp)/(s.P + Lp)*100, basis: recent ? 'the last 2 weeks' : 'the year so far'} : null;
+  if(proj) proj.risk = p >= 90 && proj.pct < 90;   // above 90% now, heading below it
   let trend = null;
   if(recent){
     const p2u = prev2Upload(), p2 = p2u && p2u.rows[s.id];
@@ -1497,7 +1596,7 @@ function infoCalc(s){
     if(older){ const diffDays = (recent.pct - older.pct)/100 * recent.p;   // in days over the fortnight
       trend = {dir: diffDays >= 1 ? 'up' : diffDays <= -1 ? 'down' : 'flat', diffDays, recent, older}; }
   }
-  return {p, logs, rewarded, activeGoal, nextM, target, need, best, reachable, byDate, rewardDue, last, sinceContact, inScope, first, isNew, list, checkDue, ciDone, ciMax, finished, doneOn, doneHow, outstanding, overdue, gap, recent, trend, notinToday, change, atGoal, offTrack, drop, streak, tg, tStatus, groups, ever, nextNeed, tutorWin, tutorChat, tutorAway,
+  return {p, logs, rewarded, activeGoal, nextM, target, need, best, reachable, byDate, rewardDue, last, sinceContact, inScope, first, isNew, list, checkDue, ciDone, ciMax, finished, doneOn, doneHow, outstanding, overdue, gap, recent, trend, sinceFirst, proj, notinToday, change, atGoal, offTrack, drop, streak, tg, tStatus, groups, ever, nextNeed, tutorWin, tutorChat, tutorAway,
     need90: daysNeeded(s.A,s.P,.9), need95: daysNeeded(s.A,s.P,.95), L};
 }
 
@@ -1838,7 +1937,7 @@ function cardHTML({s,f,w}, done){
     : `<span class="cardside">${curList==='check'?statusShort(f):''}${f.outstanding?`<span class="notinbtn" data-notin="${esc(s.id)}" role="button" title="Not in school today: they come back tomorrow">Not in</span>`:''}</span>`;
   return `<button class="card${String(s.id)===String(selId)?' sel':''}${gs.length?' ingroup':''}${done?' done':''}" data-id="${esc(s.id)}"${gs.length?` style="border-left-color:${groupCol(gs[0])[0]}"`:''}>
       ${gs.length ? `<div class="gband">${gs.map(gPill).join('')}</div>` : ''}<div class="nm">${esc(s.name)}</div><div class="pct">${fmtPct(f.p)}${f.trend?' '+trendTag(f):''}</div>
-      <div class="meta">${esc(s.year||'No year')} · ${esc(s.tutor)}${s.da?' <span class="datag">DA</span>':''} ${streakTxt(f)}${covTag(s)}${patTags(s)}</div>${side}
+      <div class="meta">${esc(s.year||'No year')} · ${esc(s.tutor)}${s.da?' <span class="datag">DA</span>':''} ${streakTxt(f)}${covTag(s)}${f.proj && f.proj.risk ? ' <span class="risktag" title="Above 90% now, but on course to finish around '+Math.round(f.proj.pct)+'% if they carry on like the last 2 weeks">⚠ Heading below 90%</span>' : ''}${patTags(s)}</div>${side}
       <div class="goal">${goalShort(f)}${f.byDate&&!f.rewardDue?' <span class="cellmeta">· by '+nice(f.byDate)+'</span>':''}${curList==='check'&&f.ciMax&&!done?' '+dots(f.ciDone, f.ciMax):''}</div>
       ${hasTimetable() && !done ? `<div class="where">${PIN}<span>${w ? (w.now ? placeHTML(w)+' <span class="cellmeta">now</span>' : '<span class="cellmeta">Next '+DAYNAME[w.day].slice(0,3)+' '+w.per+':</span> '+placeHTML(w)) : 'No timetable'}</span><span class="loc">${w?locLabel(w.room):''}</span></div>` : ''}
     </button>`;
@@ -1890,7 +1989,7 @@ $('viewAs').onchange = e => {
 let vpSort = {k:'pct', dir:1}, vpSel = new Set(), vpLimit = 100, vpRows = [];
 const VP_COLS = [
   ['name','Student', x => x.s.name], ['year','Year', x => yearNum(x.s.year)], ['form','Form', x => x.s.tutor], ['da','DA', x => x.s.da?0:1],
-  ['pct','Attendance', x => x.f.p], ['trend','Trend', x => x.f.trend ? x.f.trend.diffDays : -999], ['next','Next', x => x.f.target ?? 999],
+  ['pct','Attendance', x => x.f.p], ['trend','Trend', x => x.f.trend ? x.f.trend.diffDays : -999], ['since','Since 1st check-in', x => x.f.sinceFirst ? x.f.sinceFirst.diff : -999], ['proj','On course for', x => x.f.proj ? x.f.proj.pct : 999], ['next','Next', x => x.f.target ?? 999],
   ['days','Days', x => x.f.rewardDue ? -1 : x.f.reachable ? x.f.need : 999], ['status','Status', x => vpStatus(x.f)[1]], ['overdue','Overdue', x => x.f.overdue ?? -1],
   ['groups','Groups', x => x.f.groups.map(g=>g.name).join(', ') || '~'], ['last','Last seen', x => x.f.last ? x.f.last.date : '0']];
 function vpStatus(f){
@@ -1907,6 +2006,8 @@ const VP_TIPS = {
   form:'Form group.',
   da:'Disadvantaged: marked Y in the PP (or FSM) column of the attendance file.',
   pct:'Attendance so far this year: days present ÷ days possible.',
+  since:'Attendance since their first check-in or goal, against the same number of school days just before it. ↑ better, ↓ worse, → about the same (at least a day\'s difference to count).',
+  proj:'Where they are likely to finish the year if they carry on attending like the last 2 weeks. Red if below 90%. ⚠ means they are above 90% now but heading below it.',
   trend:'Attendance over the last 2 school weeks compared with the 2 weeks before (or with the rest of the year if there isn\'t that much data yet). ↑ improving, ↓ getting worse, → about the same. It only shows ↑ or ↓ for a difference of at least one full day over the fortnight. Hover for the figures.',
   next:'The next milestone they are working towards (10% steps up to 90%, then 95%).',
   days:'School days in a row they need to attend to reach the next milestone.',
@@ -1934,13 +2035,13 @@ function renderVPTable(rows){
   const ids = new Set(rows.map(x => String(x.s.id)));
   [...vpSel].forEach(id => { if(!curUpload().rows[id]) vpSel.delete(id); });
   const shown = rows.slice(0, vpLimit), allTicked = rows.length && rows.every(x => vpSel.has(String(x.s.id)));
-  $('vpTable').innerHTML = `<thead><tr><th class="ck"><input type="checkbox" id="vpAll" ${allTicked?'checked':''} title="Tick all ${rows.length}"></th>${VP_COLS.map(([k,l]) => `<th data-sort="${k}" title="${esc(VP_TIPS[k]||'')}" class="${['pct','trend','days','next','overdue'].includes(k)?'num ':''}sortable">${l}${vpSort.k===k ? (vpSort.dir>0?' ▲':' ▼') : ''}</th>`).join('')}</tr></thead><tbody>` +
+  $('vpTable').innerHTML = `<thead><tr><th class="ck"><input type="checkbox" id="vpAll" ${allTicked?'checked':''} title="Tick all ${rows.length}"></th>${VP_COLS.map(([k,l]) => `<th data-sort="${k}" title="${esc(VP_TIPS[k]||'')}" class="${['pct','trend','since','proj','days','next','overdue'].includes(k)?'num ':''}sortable">${l}${vpSort.k===k ? (vpSort.dir>0?' ▲':' ▼') : ''}</th>`).join('')}</tr></thead><tbody>` +
     (shown.map(({s,f}) => { const id = String(s.id);
       return `<tr data-id="${esc(id)}" class="${vpSel.has(id)?'sel':''}"><td class="ck"><input type="checkbox" data-ck="${esc(id)}" ${vpSel.has(id)?'checked':''}></td>
         <td><b>${esc(s.name)}</b></td><td>${esc(String(yearNum(s.year)||''))}</td><td>${esc(s.tutor)}</td><td>${s.da?'<span class="datag">DA</span>':''}</td>
-        <td class="num"><b>${fmtPct(f.p)}</b></td><td class="num">${trendTag(f)}</td>
+        <td class="num"><b>${fmtPct(f.p)}</b></td><td class="num">${trendTag(f)}</td><td class="num">${f.sinceFirst ? `<span class="arrow ${f.sinceFirst.dir}" title="${Math.round(f.sinceFirst.after.pct)}% since their first check-in, against ${Math.round(f.sinceFirst.before.pct)}% in ${esc(f.sinceFirst.label)}">${ARROW[f.sinceFirst.dir]}</span> <span class="cellmeta">${Math.round(f.sinceFirst.after.pct)}%</span>` : ''}</td><td class="num">${f.proj ? `<span class="${f.proj.pct < 90 ? 'bad-t' : ''}" title="If they carry on like ${esc(f.proj.basis)}">${Math.round(f.proj.pct)}%</span>${f.proj.risk ? ' <span class="tag bad" title="Above 90% now">⚠</span>' : ''}` : ''}</td>
         <td class="num">${f.target!=null?f.target+'%':''}</td><td class="num">${f.target==null?'':f.rewardDue?'✓':f.reachable?fmtDays(f.need).replace(' days','').replace(' day',''):'–'}</td>
-        <td>${vpStatus(f)[0]}</td><td class="num">${overdueTxt(f)}</td><td>${f.groups.map(gPill).join(' ')}</td><td class="cellmeta">${f.last?nice(f.last.date):''}</td></tr>`; }).join('') || '<tr><td colspan="13" class="cellmeta">No students match.</td></tr>') + '</tbody>';
+        <td>${vpStatus(f)[0]}</td><td class="num">${overdueTxt(f)}</td><td>${f.groups.map(gPill).join(' ')}</td><td class="cellmeta">${f.last?nice(f.last.date):''}</td></tr>`; }).join('') || '<tr><td colspan="15" class="cellmeta">No students match.</td></tr>') + '</tbody>';
   $('vpMore').style.display = rows.length > vpLimit ? '' : 'none';
   $('vpMore').textContent = `Show ${Math.min(100, rows.length - vpLimit)} more (${rows.length - vpLimit} not shown)`;
   renderBulkBar(rows.length);
@@ -2171,25 +2272,30 @@ function renderPatternsTab(){
   if(dates.length < PAT_MIN){ $('ptBody').innerHTML = `<div class="panel"><p>Patterns appear once there are ${PAT_MIN} school days of records. ${dates.length} so far.</p></div>`; return; }
   // per-student, per-day missed fraction over the window
   const rec = scope.map(s => ({s, c:(d.codes[String(s.id)]||'').slice(wi)}));
-  const cell = (filter, dayFilter) => { let m = 0, n = 0; rec.forEach(r => { if(!filter(r.s)) return; for(let i = 0; i < win.length; i++){ const ch = r.c[i]; if(!(ch in DAY_MISS) || !dayFilter(i)) continue; m += DAY_MISS[ch]; n++; } }); return n ? {pct: m/n*100, n} : null; };
   const wd = win.map(dt => parseISO(dt).getDay());
+  // one pass: totals by year x weekday, by form x weekday, and by day
+  const acc = {}, add = (k, v) => { const a = acc[k] || (acc[k] = [0,0]); a[0] += v; a[1]++; };
+  rec.forEach(r => { const y = r.s.year||'No year', fm = r.s.tutor;
+    for(let i = 0; i < win.length; i++){ const ch = r.c[i], v = DAY_MISS[ch]; if(v === undefined) continue; const w = wd[i];
+      add('y|'+y+'|'+w, v); add('y|'+y+'|*', v); add('y|All|'+w, v); add('y|All|*', v); add('f|'+fm+'|'+w, v); add('f|'+fm+'|*', v); add('d|'+i, v); } });
+  const got = k => { const a = acc[k]; return a && a[1] ? {pct: a[0]/a[1]*100, n: a[1]} : null; };
   const years = [...new Set(scope.map(s => s.year||'No year'))].sort((a,b) => yearNum(a)-yearNum(b));
   const f1 = v => v==null ? '' : v.toFixed(1)+'%';
   // 1. weekday x year heatmap
   const heat = `<div class="panel"><h2>Absence by day of the week</h2><p class="hint">% of sessions missed. Darker red means more missed.</p>
     <div class="scroll"><table class="heat"><thead><tr><th></th>${[1,2,3,4,5].map(w => `<th>${DAYNAME[w].slice(0,3)}</th>`).join('')}<th>All days</th></tr></thead><tbody>
     ${(years.length > 1 ? years : []).concat(['All']).map(y => { const yf = y==='All' ? () => true : s => (s.year||'No year')===y;
-      return `<tr><th>${esc(y==='All' ? (isPastoral(user.role) ? user.year : 'Whole school') : y)}</th>${[1,2,3,4,5].map(w => { const c = cell(yf, i => wd[i]===w); return `<td style="background:${pctCol(c&&c.pct)}">${c ? f1(c.pct) : ''}</td>`; }).join('')}<td class="allc">${f1((cell(yf, () => true)||{}).pct)}</td></tr>`; }).join('')}
+      return `<tr><th>${esc(y==='All' ? (isPastoral(user.role) ? user.year : 'Whole school') : y)}</th>${[1,2,3,4,5].map(w => { const c = got('y|'+y+'|'+w); return `<td style="background:${pctCol(c&&c.pct)}">${c ? f1(c.pct) : ''}</td>`; }).join('')}<td class="allc">${f1((got('y|'+y+'|*')||{}).pct)}</td></tr>`; }).join('')}
     </tbody></table></div></div>`;
   // 2. worst days
-  const perDay = win.map((dt, i) => ({dt, c: cell(() => true, j => j===i)})).filter(x => x.c && x.c.n >= 5).sort((a,b) => b.c.pct - a.c.pct);
+  const perDay = win.map((dt, i) => ({dt, c: got('d|'+i)})).filter(x => x.c && x.c.n >= 5).sort((a,b) => b.c.pct - a.c.pct);
   const worst = `<div class="panel"><h2>Worst days</h2><p class="hint">The school days with the most sessions missed.</p>
     <table class="plaint">${perDay.slice(0, 6).map(x => `<tr><td>${nice(x.dt)}</td><td class="num">${f1(x.c.pct)} missed</td><td class="cellmeta">${closedOn(addDays(x.dt, parseISO(x.dt).getDay()===5?3:1)) ? 'before a holiday' : closedOn(addDays(x.dt, parseISO(x.dt).getDay()===1?-3:-1)) ? 'after a holiday' : ''}</td></tr>`).join('')}</table></div>`;
   // 3. form hot spots
   const forms = [...new Set(scope.map(s => s.tutor))].filter(isFormGroup);
   const spots = [];
-  forms.forEach(fm => { const ff = s => s.tutor===fm, all = cell(ff, () => true); if(!all) return;
-    [1,2,3,4,5].forEach(w => { const c = cell(ff, i => wd[i]===w); if(c && c.n >= 20 && c.pct >= 8 && c.pct >= 1.5*all.pct) spots.push({fm, w, pct:c.pct, avg:all.pct}); }); });
+  forms.forEach(fm => { const all = got('f|'+fm+'|*'); if(!all) return;
+    [1,2,3,4,5].forEach(w => { const c = got('f|'+fm+'|'+w); if(c && c.n >= 20 && c.pct >= 8 && c.pct >= 1.5*all.pct) spots.push({fm, w, pct:c.pct, avg:all.pct}); }); });
   spots.sort((a,b) => b.pct/b.avg - a.pct/a.avg);
   const hot = `<div class="panel"><h2>Form hot spots</h2><p class="hint">Forms with a weekday well above their usual absence.</p>
     ${spots.length ? `<table class="plaint">${spots.slice(0, 10).map(x => `<tr><td><b>${esc(x.fm)}</b> on ${DAYNAME[x.w]}s</td><td class="num">${f1(x.pct)} missed</td><td class="cellmeta">usually ${f1(x.avg)}${tutorKnown(x.fm)?' · '+esc(tutorName(x.fm)):''}</td></tr>`).join('')}</table>` : '<p class="cellmeta">Nothing stands out.</p>'}</div>`;
@@ -2229,6 +2335,21 @@ function renderPatternsTab(){
 }
 $('ptBody').onclick = e => { const k = e.target.closest('[data-ptk]'); if(k){ ptPick = k.dataset.ptk; renderPatternsTab(); return; } const r = e.target.closest('tr[data-id]'); if(r) openStudent(r.dataset.id); };
 
+/* ---------- start a new school year ---------- */
+$('nyConfirm').addEventListener('input', e => { $('nyGo').disabled = e.target.value.trim().toUpperCase() !== 'NEW YEAR'; });
+$('nyGo').onclick = () => {
+  const t0 = TODAY.slice(0,4), label = $('nyLabel').value.trim() || ((+TODAY.slice(5,7) >= 8 ? +t0 : +t0-1) + '-' + String((+TODAY.slice(5,7) >= 8 ? +t0+1 : +t0) % 100).padStart(2,'0'));
+  const opts = {label, moveLeaders: $('nyMove').checked, clearForms: $('nyForms').checked};
+  const done = r => { $('nyMsg').className = 'msg ok'; $('nyMsg').innerHTML = `✓ New year started. This year's records were copied to ${r.archived.length} Archive tab${r.archived.length===1?'':'s'}${r.moved ? ', '+r.moved+' leaders moved up a year' : ''}${r.cleared ? ', '+r.cleared+' tutors will pick their form again' : ''}. Next: set the holidays and check the last day (${nice(r.lastDay)}) under School year.`; $('nyConfirm').value = ''; $('nyGo').disabled = true; };
+  if(API){ $('nyMsg').className = 'msg info'; $('nyMsg').textContent = 'Archiving…'; call('startNewYear', opts).then(r => { done(r); bootFromServer(); }).catch(e => { $('nyMsg').className = 'msg bad'; $('nyMsg').textContent = '⚠ '+(e.message||e); }); return; }
+  // mock-up: the same, in this browser
+  state.archive = (state.archive||[]).concat([{label, log: state.log, days: state.days, members: state.members, firstListed: state.firstListed}]);
+  state.log = []; state.days = {dates:[], codes:{}}; state.members = {}; state.firstListed = {}; state.uploads = state.uploads.slice(-1);
+  const st = state.settings; st.delegations = []; st.closed = {}; st.uFrom = ''; if(st.lastDay){ st.lastDay = (+st.lastDay.slice(0,4)+1) + st.lastDay.slice(4); }
+  let moved = 0; if(opts.moveLeaders) state.staff.forEach(p => { if(isPastoral(p.role)){ const n = yearNum(p.year)+1; p.year = n > 13 ? '' : 'Year '+n; moved++; } });
+  save(); invalidate(); renderAll(); done({archived: ['Log','Days','Targets','FirstSeen'], moved, cleared: 0, lastDay: st.lastDay});
+};
+
 /* ---------- old data warning ---------- */
 function renderStale(){
   const el = $('staleBar'); if(!el) return;
@@ -2242,15 +2363,15 @@ function renderStale(){
 /* ---------- VP export ---------- */
 const plain = h => String(h).replace(/<[^>]*>/g,'').trim();
 function exportRows(){
-  return [['ID','Student','Year','Form','DA','Attendance %','Trend','Last 2 weeks %','Last 2 weeks days present','Last 2 weeks days possible','Next milestone','Days needed','Status','Overdue (school days)','Groups','Last seen','Seen by','U codes since '+uFromDate()]]
-    .concat(vpRows.map(({s,f}) => [s.id, s.name, s.year||'', s.tutor||'', s.da?'Y':'N', f.p==null?'':Math.round(f.p*10)/10, f.trend?ARROW_WORD[f.trend.dir]:'', f.recent?Math.round(f.recent.pct*10)/10:'', f.recent?f.recent.a:'', f.recent?f.recent.p:'',
+  return [['ID','Student','Year','Form','DA','Attendance %','Trend','Since 1st check-in %','Before 1st check-in %','On course for %','Last 2 weeks %','Last 2 weeks days present','Last 2 weeks days possible','Next milestone','Days needed','Status','Overdue (school days)','Groups','Last seen','Seen by','U codes since '+uFromDate()]]
+    .concat(vpRows.map(({s,f}) => [s.id, s.name, s.year||'', s.tutor||'', s.da?'Y':'N', f.p==null?'':Math.round(f.p*10)/10, f.trend?ARROW_WORD[f.trend.dir]:'', f.sinceFirst?Math.round(f.sinceFirst.after.pct*10)/10:'', f.sinceFirst?Math.round(f.sinceFirst.before.pct*10)/10:'', f.proj?Math.round(f.proj.pct*10)/10:'', f.recent?Math.round(f.recent.pct*10)/10:'', f.recent?f.recent.a:'', f.recent?f.recent.p:'',
       f.target==null?'':f.target+'%', f.rewardDue?'Reward due':(f.reachable&&f.need!=null?f.need:''), plain(vpStatus(f)[0]), f.overdue==null?'':f.overdue, f.groups.map(g=>g.name).join(', '), f.last?f.last.date:'', f.last?(f.last.staff||''):'', uInfo(s) ? uInfo(s).now : '']));
 }
 function exportName(){ const g = $('fGroup').value, gn = g==='da'?'DA':g==='any'?'in a group':g?(groupById(g)||{}).name:''; return ['Attendance', gn, $('fYear').value, $('fTutor').value, TODAY].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]/g,'-'); }
 async function exportXLSX(){
   try {
     const X = await loadXLSX(), aoa = exportRows(), ws = X.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [8,24,9,9,5,12,14,14,14,14,14,12,16,12,30,12,18,14].map(w=>({wch:w}));
+    ws['!cols'] = [8,24,9,9,5,12,14,16,16,14,14,14,14,12,16,12,30,12,18,14].map(w=>({wch:w}));
     ws['!autofilter'] = {ref: X.utils.encode_range({s:{r:0,c:0}, e:{r:aoa.length-1, c:aoa[0].length-1}})};
     const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Students');
     X.writeFile(wb, exportName()+'.xlsx');
@@ -2441,6 +2562,8 @@ function renderDetail(){
     <div class="goalbox">${f.activeGoal&&!f.rewardDue?'<small>Goal</small>':f.rewardDue?'':'<small>Next milestone</small>'}${goalTxt}</div>
     ${f.offTrack ? `<div class="msg bad" style="margin:0 0 8px">Declining: down ${f.drop.toFixed(1)} points since they were last seen on ${nice(f.last.date)} (was ${fmtPct(f.atGoal)}).</div>` : ''}
     ${hasTimetable() ? `<p class="whereline">${PIN}<span>${w ? (w.now ? 'Now: '+placeHTML(w) : 'Next, '+DAYNAME[w.day].slice(0,3)+' '+w.per+': '+placeHTML(w)) + (locLabel(w.room)?' <span class="cellmeta">('+locLabel(w.room)+')</span>':'') : 'No timetable'}</span></p>` : ''}
+    ${f.sinceFirst || f.proj ? `<div class="factrow">${f.sinceFirst ? `<span>Since first check-in (${nice(f.logs.find(l => CONTACT_TYPES.includes(l.type)).date)}): <b>${Math.round(f.sinceFirst.after.pct)}%</b> <span class="cellmeta">against ${Math.round(f.sinceFirst.before.pct)}% in ${esc(f.sinceFirst.label)}</span> <span class="arrow ${f.sinceFirst.dir}">${ARROW[f.sinceFirst.dir]}</span></span>` : ''}
+      ${f.proj ? `<span>On course to finish around <b class="${f.proj.pct < 90 ? 'bad-t' : ''}">${Math.round(f.proj.pct)}%</b> <span class="cellmeta">if they carry on like ${esc(f.proj.basis)}</span>${f.proj.risk ? ' <span class="tag bad">⚠ heading below 90%</span>' : ''}</span>` : ''}</div>` : ''}
     ${seenTodayHTML(f)}
     <div class="actions">
       <button class="act ${todayLogs('checkin').length?'done':''}" data-act="checkin"><span class="dot">✓</span><span>Check-in completed${f.ciMax?' '+dots(f.ciDone, f.ciMax):''}<span class="sub">${subOf(ci,'Not yet')}${f.finished&&!f.offTrack?' · all check-ins done':''}</span></span></button>
@@ -2528,24 +2651,23 @@ function renderMonitor(){
   $('mRewardTypes').innerHTML = `<thead><tr><th>Reward</th><th class="num">Given</th></tr></thead><tbody>` + (Object.entries(byType).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${v}</td></tr>`).join('') || '<tr><td colspan="2" class="cellmeta">None yet.</td></tr>') + '</tbody>';
 
   const years = [...new Set(all.map(x=>x.s.year||'No year'))].sort((a,b)=>yearNum(a)-yearNum(b));
-  $('mYear').innerHTML = `<thead><tr><th>Year</th><th class="num">On list</th><th class="num">Met</th><th class="num">Overdue</th><th class="num">Avg att.</th><th class="num">Avg change</th><th class="num">Rewards</th></tr></thead><tbody>` +
+  $('mYear').innerHTML = `<thead><tr><th>Year</th><th class="num">On list</th><th class="num">Met</th><th class="num">Overdue</th><th class="num">Avg att.</th><th class="num">↑ / ↓</th><th class="num">Rewards</th></tr></thead><tbody>` +
     years.map(y => {
       const r = all.filter(x=>(x.s.year||'No year')===y), o = r.filter(x=>x.f.list);
-      const ch = avg(o.map(x=>x.f.change).filter(v=>v!=null));
+      const up = o.filter(x=>x.f.trend && x.f.trend.dir==='up').length, dn = o.filter(x=>x.f.trend && x.f.trend.dir==='down').length;
       const rw = rewardsAll.filter(l => (curUpload().rows[l.sid]||{}).year===(y==='No year'?'':y)).length;
-      return `<tr><td>${esc(y)}</td><td class="num">${o.length}</td><td class="num">${o.filter(x=>x.f.ever).length}</td><td class="num">${o.filter(x=>x.f.list==='check'&&x.f.checkDue).length}</td><td class="num">${fmtPct(avg(o.map(x=>x.f.p)))}</td><td class="num">${ch==null?'–':changeTag(ch)}</td><td class="num">${rw}</td></tr>`;
+      return `<tr><td>${esc(y)}</td><td class="num">${o.length}</td><td class="num">${o.filter(x=>x.f.ever).length}</td><td class="num">${o.filter(x=>x.f.list==='check'&&x.f.checkDue).length}</td><td class="num">${fmtPct(avg(o.map(x=>x.f.p)))}</td><td class="num"><span class="ok-t">${up}↑</span> <span class="bad-t">${dn}↓</span></td><td class="num">${rw}</td></tr>`;
     }).join('') + '</tbody>';
 
   const byM = MILESTONES.map(m => rewardsAll.filter(l=>l.m===m).length), mx = Math.max(1,...byM);
   $('mBars').innerHTML = MILESTONES.map((m,i) => `<div class="bar${m>=90?' gold':''}"><i style="height:${Math.round(byM[i]/mx*100)}px"><b>${byM[i]}</b></i>${m}%</div>`).join('');
 
-  const withG = all.filter(x=>x.f.activeGoal || x.f.rewarded.size).map(x=>x.f.change).filter(v=>v!=null);
-  const notMet = all.filter(x=>x.f.list && !x.f.ever).map(x=>x.f.change).filter(v=>v!=null);
-  const a1 = avg(withG), a2 = avg(notMet);
+  const metSF = all.filter(x => x.f.sinceFirst), a1b = avg(metSF.map(x => x.f.sinceFirst.before.pct)), a1a = avg(metSF.map(x => x.f.sinceFirst.after.pct));
+  const risk = all.filter(x => x.f.proj && x.f.proj.risk).length;
   const improved = all.filter(x=>x.f.list && x.f.trend && x.f.trend.dir==='up').length, declined = all.filter(x=>x.f.list && x.f.trend && x.f.trend.dir==='down').length;
   $('mImpact').innerHTML = `<div class="stats">
-    <div class="stat"><div class="v">${a1==null?'–':(a1>=0?'+':'')+a1.toFixed(1)}</div><div class="k">avg points change, goal set (${withG.length})</div></div>
-    <div class="stat"><div class="v">${a2==null?'–':(a2>=0?'+':'')+a2.toFixed(1)}</div><div class="k">avg points change, not met (${notMet.length})</div></div>
+    <div class="stat"><div class="v">${a1a==null?'–':Math.round(a1b)+'% → '+Math.round(a1a)+'%'}</div><div class="k" title="Average attendance before each student's first check-in, and since">before → since first check-in (${metSF.length} students)</div></div>
+    <div class="stat"><div class="v" style="color:var(--bad)">${risk}</div><div class="k" title="Above 90% now but on course to finish below it">⚠ heading below 90%</div></div>
     <div class="stat"><div class="v" style="color:var(--ok)">${improved}</div><div class="k" title="Last 2 weeks better than the 2 weeks before by at least a day">↑ improving</div></div>
     <div class="stat"><div class="v" style="color:var(--bad)">${declined}</div><div class="k" title="Last 2 weeks worse than the 2 weeks before by at least a day">↓ getting worse</div></div></div>
     <p class="hint" style="margin-top:10px">${prevUpload()? 'Improving and getting worse compare each student\'s last 2 weeks with the 2 weeks before.' : 'Upload a second set of data to see change.'} ${reached90? reached90+' students who have been met are now at 90% or above.' : ''}</p>`;
@@ -2589,10 +2711,27 @@ function renderPastoralMonitor(all){
     return `<div class="frow"><div class="who"><b>${esc(r.y)}</b><span>${who}</span></div><div class="sbar">${seg(r.ok,'s')}${seg(r.due,'w')}${seg(r.notMet,'o')}</div><div class="res"><span style="color:${r.notMet.length?'var(--bad)':r.due.length?'var(--warn)':'var(--ok)'}">${r.notMet.length+r.due.length} waiting</span></div><div class="last">${r.dec.length? r.dec.length+' declining' : ''}</div><div class="names">${names}</div></div>`;
   }).join('') || '<div class="empty">Nobody on the list.</div>';
 }
+// manual groups: attendance since joining against the same number of days before; automatic: last 2 weeks against the 2 before
+function groupBA(g, s, f){
+  if(isManualGroup(g)){ const m = (state.members[g.id]||{})[s.id]; return m && m.date ? beforeAfter(s, m.date) : null; }
+  return f.trend ? {before: f.trend.older, after: f.trend.recent, diff: f.trend.recent.pct - f.trend.older.pct, dir: f.trend.dir, label: f.trend.older.label} : null;
+}
 function groupStatus(g, s, f){
-  // manual groups: compared with the day they joined; automatic groups: compared with two weeks ago
-  if(isManualGroup(g)){ const m = (state.members[g.id]||{})[s.id]; if(f.p >= (+g.goal||90) - 1e-9) return 'done'; if(!m || m.start==null) return 'same'; return f.p > m.start + 0.05 ? 'up' : f.p < m.start - 0.05 ? 'down' : 'same'; }
-  if(f.change==null) return 'same'; return f.change > 0.05 ? 'up' : f.change < -0.05 ? 'down' : 'same';
+  if(isManualGroup(g) && f.p >= (+g.goal||90) - 1e-9) return 'done';
+  const ba = groupBA(g, s, f); return !ba ? 'same' : ba.dir==='up' ? 'up' : ba.dir==='down' ? 'down' : 'same';
+}
+// similar students not in the group: same year, attendance within 3 points, over the same window
+function groupComparison(g, mem){
+  const avg = a => a.length ? a.reduce((x,y) => x+y, 0)/a.length : null;
+  const inG = new Set(mem.map(x => String(x.s.id))), pool = allStudents().filter(s => !inG.has(String(s.id)) && s.P > 0);
+  const gd = [], cd = [];
+  mem.forEach(x => {
+    const ba = groupBA(g, x.s, x.f); if(!ba) return; gd.push(ba.diff);
+    const when = isManualGroup(g) ? ((state.members[g.id]||{})[x.s.id]||{}).date : null;
+    const like = pool.filter(s => (s.year||'')===(x.s.year||'') && Math.abs(pct(s) - x.f.p) <= 3).slice(0, 25);
+    like.forEach(s => { const b = when ? beforeAfter(s, when) : (info(s).trend ? {diff: info(s).trend.recent.pct - info(s).trend.older.pct} : null); if(b) cd.push(b.diff); });
+  });
+  return gd.length >= 3 && cd.length >= 5 ? {g: avg(gd), c: avg(cd), n: gd.length, m: cd.length} : null;
 }
 function groupRule(g){
   if(g.type==='near') return `Automatic: below ${g.pct||90}% and fewer than ${g.days||6} school days from getting above it.`;
@@ -2607,7 +2746,9 @@ function renderTargetMonitor(all){
   if(!g){ $('tgHint').textContent = 'No groups yet. Add one in Settings.'; $('tgStats').innerHTML=''; $('tgRows').innerHTML=''; $('tgYears').innerHTML=''; return; }
   const mem = all.filter(x => x.f.groups.some(y => y.id===g.id)).map(x => ({...x, st: groupStatus(g, x.s, x.f)}));
   const cnt = k => mem.filter(x => x.st===k).length, manual = isManualGroup(g);
-  $('tgHint').textContent = groupRule(g) + (manual ? '' : ' Change is over the last two weeks.');
+  const cmp = groupComparison(g, mem), sg = v => (v>=0?'+':'')+v.toFixed(1);
+  $('tgHint').innerHTML = esc(groupRule(g)) + (manual ? ' Before and after use the same number of school days either side of joining.' : ' Compares each student\'s last 2 weeks with the 2 weeks before.')
+    + (cmp ? `<div class="cmpbox"><b>Is it working?</b> Group: <b class="${cmp.g>=0?'ok-t':'bad-t'}">${sg(cmp.g)} points</b> ${manual?'since joining':'over the last 2 weeks'}. Similar students not in the group (same year, attendance within 3 points): <b>${sg(cmp.c)} points</b>. Difference: <b class="${cmp.g-cmp.c>=0?'ok-t':'bad-t'}">${sg(cmp.g-cmp.c)}</b>.<span class="cellmeta"> ${cmp.n} in the group, ${cmp.m} comparisons.</span></div>` : '');
   $('tgStats').innerHTML = (manual ? [[mem.length,'in the group'],[mem.length-cnt('done'),'still in the challenge'],[cnt('done'),'completed'],[cnt('up'),'improving'],[cnt('down'),'declining']]
     : [[mem.length,'in the group'],[cnt('up'),'improving'],[cnt('down'),'declining'],[mem.filter(x=>x.f.ever).length,'seen by the pastoral team']])
     .map(([n,k]) => `<div class="stat"><div class="v"${/improving|completed/.test(k)?' style="color:var(--ok)"':k==='declining'?' style="color:var(--bad)"':''}>${n}</div><div class="k">${k}</div></div>`).join('');
@@ -2621,9 +2762,9 @@ function renderTargetMonitor(all){
   const order = {down:0, same:1, up:2, done:3};
   rows.sort((a,b) => order[a.st]-order[b.st] || yearNum(a.s.year)-yearNum(b.s.year) || a.f.p-b.f.p);
   const lab = {done:'<span class="tag ok">Completed</span>', up:'<span class="tag ok">Improving</span>', down:'<span class="tag bad">Declining</span>', same:'<span class="tag grey">No change</span>'};
-  $('tgRows').innerHTML = `<thead><tr><th>Student</th><th>Form</th><th class="num">${manual?'Joined at':'2 weeks ago'}</th><th class="num">Now</th><th class="num">Change</th><th>Status</th><th>Last seen</th></tr></thead><tbody>` +
-    (rows.map(({s,f,st}) => { const m = manual ? (state.members[g.id]||{})[s.id] : null; const then = manual ? (m && m.start) : (f.change!=null ? f.p - f.change : null); const ch = then!=null ? f.p - then : null;
-      return `<tr data-id="${esc(s.id)}" style="cursor:pointer"><td><b>${esc(s.name)}</b>${s.da?' <span class="datag">DA</span>':''}</td><td>${esc(s.tutor)}</td><td class="num">${fmtPct(then)}</td><td class="num">${fmtPct(f.p)}</td><td class="num">${ch==null?'–':changeTag(ch)}</td><td>${lab[st]}</td><td>${f.last? nice(f.last.date) : '<span class="tag warn">Not met</span>'}</td></tr>`; }).join('') || '<tr><td colspan="7" class="cellmeta">Nobody here.</td></tr>') + '</tbody>';
+  $('tgRows').innerHTML = `<thead><tr><th>Student</th><th>Form</th><th class="num">${manual?'Before joining':'2 weeks before'}</th><th class="num">${manual?'Since joining':'Last 2 weeks'}</th><th class="num">Change</th><th>Status</th><th>Last seen</th></tr></thead><tbody>` +
+    (rows.map(({s,f,st}) => { const ba = groupBA(g, s, f); const then = ba ? ba.before.pct : null, nowR = ba ? ba.after.pct : null, ch = ba ? ba.diff : null;
+      return `<tr data-id="${esc(s.id)}" style="cursor:pointer"><td><b>${esc(s.name)}</b>${s.da?' <span class="datag">DA</span>':''}</td><td>${esc(s.tutor)}</td><td class="num">${fmtPct(then)}</td><td class="num">${fmtPct(nowR)}</td><td class="num">${ch==null?'–':changeTag(ch)}</td><td>${lab[st]}</td><td>${f.last? nice(f.last.date) : '<span class="tag warn">Not met</span>'}</td></tr>`; }).join('') || '<tr><td colspan="7" class="cellmeta">Nobody here.</td></tr>') + '</tbody>';
 }
 $('tgGroup').onchange = () => renderTargetMonitor(students().map(s=>({s, f:info(s)})));
 $('tgFilter').onchange = () => renderTargetMonitor(students().map(s=>({s, f:info(s)})));
@@ -3013,7 +3154,7 @@ function setMsg(k,t){ ['upMsg','fuMsg'].forEach(id => { const m=$(id); if(m){ m.
 
 /* ---------- wiring ---------- */
 function renderAll(){
-  invalidate();
+  if(lightRedraw) lightRedraw = false; else invalidate();
   if(!user){ showLogin(); return; }
   $('meLabel').innerHTML = user.viewing ? '<span class="viewing">Viewing as '+esc(ROLE_NAMES[user.role])+(user.role==='am'?'':' · '+esc(user.role==='tutor'?user.tutor:user.year))+'</span>'
     : '<b>'+esc(user.name)+'</b>'+(user.role==='tutor'?' · '+esc(user.tutor): isPastoral(user.role)?' · '+esc(user.year):'');
