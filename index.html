@@ -1602,7 +1602,8 @@ function patternsOf(s){
       const subs = ['P1','P2','P3','P4','P5'].map(pk => ({pk, sub: subjectOf(lessonFor(s, dayFlag, pk))}))
         .filter(x => x.sub && subjDays[x.sub] && subjDays[x.sub].days.size <= 2 && [...subjDays[x.sub].days].every(w => w===dayFlag || ((ds.find(y => y.w===w)||{}).r || 0) >= 0.5*flagR));
       const tg = res.tags.find(x => x.key==='day'+dayFlag);
-      if(subs.length && tg) tg.text += ` (${DAYNAME[dayFlag]}s have ${subs.slice(0,2).map(x => x.sub+' '+x.pk).join(' and ')})`;
+      const bySub = []; subs.forEach(x => { const g = bySub.find(y => y.sub===x.sub); g ? g.pks.push(x.pk) : bySub.push({sub:x.sub, pks:[x.pk]}); });
+      if(bySub.length && tg) tg.text += ` (${DAYNAME[dayFlag]}s have ${bySub.slice(0,2).map(x => x.sub+' '+x.pks.join(' & ')).join(' and ')})`;
     }
   }
   // 7. lates (U codes)
