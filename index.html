@@ -460,6 +460,49 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
 .colhelp dd{margin:0;color:var(--muted)}
 @media (max-width:700px){.colhelp dl{grid-template-columns:1fr}.colhelp dd{margin-bottom:6px}}
 
+.pattag{font-size:11.5px;font-weight:700;color:#5b3fa0;background:#efe9fb;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.pattag.more{background:#f3f0fa;color:#7a68a8}
+.patbox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px;background:#fff}
+.patlist{margin:6px 0 0;padding-left:18px;font-size:13.5px}
+.patlist li{margin:3px 0}
+.strip{margin:4px 0 6px}
+.striphd{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:4px;padding-right:2px}
+.stripgrid{display:flex;flex-direction:column;gap:3px}
+.stripwk{display:grid;grid-template-columns:52px repeat(5,1fr);gap:3px;align-items:center}
+.wkl{font-size:11px;color:var(--muted)}
+.sd{display:inline-block;height:14px;border-radius:3px;background:#eef0f3;position:relative}
+.stripkey .sd{width:12px;height:12px;vertical-align:-2px;margin-right:4px}
+.sd-p{background:#bfe3cc}.sd-h{background:#f5c16c}.sd-a{background:#e46a5f}.sd-q{background:repeating-linear-gradient(45deg,#e46a5f55,#e46a5f55 3px,#fff 3px,#fff 6px)}
+.sd-x{background:#c8c8d0}.sd-n,.sd-e{background:#f3f4f6}.sd-hol{background:repeating-linear-gradient(45deg,#e3e6eb,#e3e6eb 3px,#fff 3px,#fff 6px)}
+.sd.late::after{content:'';position:absolute;right:2px;top:2px;width:5px;height:5px;border-radius:50%;background:#7a1f16}
+.stripkey{display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;color:var(--muted);margin-top:6px}
+
+.arrow{display:inline-block;font-weight:800;font-size:15px;line-height:1;padding:2px 6px;border-radius:6px;cursor:help}
+.arrow.up{color:var(--ok);background:var(--ok-soft)}
+.arrow.down{color:var(--bad);background:var(--bad-soft)}
+.arrow.flat{color:var(--muted);background:#eef0f3}
+.card .pct .arrow{font-size:13px;vertical-align:3px}
+
+.heat{border-collapse:separate;border-spacing:3px;font-size:13px}
+.heat th{font-weight:600;color:var(--muted);text-align:center;padding:4px 6px;background:none;position:static}
+.heat tbody th{text-align:left;color:var(--ink)}
+.heat td{text-align:center;padding:7px 8px;border-radius:6px;font-variant-numeric:tabular-nums;min-width:56px;border:none}
+.heat td.allc{background:#f3f4f6;font-weight:700}
+.plaint{width:100%;border-collapse:collapse;font-size:13.5px}
+.plaint td,.plaint th{padding:6px 8px;border-bottom:1px solid #eef0f3;text-align:left}
+.plaint td.num{text-align:right;white-space:nowrap}
+.ptlist tbody tr{cursor:pointer}
+.ptlist tbody tr:hover td{background:#fafbfd}
+.wkchart{width:100%;height:auto;display:block}
+.chartkey{display:flex;gap:14px;font-size:12.5px;color:var(--muted);margin-bottom:4px}
+.chartkey i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+#ptBody .chips{display:flex;flex-wrap:wrap;gap:6px}
+#ptBody .chip{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 11px;cursor:pointer;color:var(--ink)}
+#ptBody .chip b{margin-left:3px}
+#s-patterns .twocol>.panel{margin-bottom:16px;min-width:0}
+@media (max-width:900px){#s-patterns .twocol{grid-template-columns:1fr}}
+
 /* sign-in */
 #login{position:fixed;inset:0;z-index:100;background:var(--bg);overflow:auto;display:none}
 #login.on{display:block}
@@ -519,6 +562,7 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
     <button data-s="tutor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>My form</button>
     <button data-s="lists" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Students</button>
     <button data-s="ucodes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>U codes</button>
+    <button data-s="patterns"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 13h2M14 13h2M8 17h2"/></svg>Patterns</button>
     <button data-s="tutors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Tutors</button>
     <button data-s="monitor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Monitoring</button>
     <button data-s="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
@@ -595,6 +639,12 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
     <div class="filters" style="margin-bottom:10px"><input type="search" id="uQ" placeholder="Search" class="grow"><select id="uYear"><option value="">All years</option></select>
       <select id="uShow"><option value="due">Due now</option><option value="soon">Coming up</option><option value="all">Everyone on the list</option></select></div>
     <div class="cards" id="uCards"></div>
+  </section>
+
+  <section id="s-patterns">
+    <div class="stephead"><h2 id="ptTitle">Patterns</h2></div>
+    <p class="hint" id="ptStatus"></p>
+    <div id="ptBody"></div>
   </section>
 
   <section id="s-tutors">
@@ -773,7 +823,8 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
         <button class="btn primary" id="importNow">Import now</button>
       </div>
       <div class="msg" id="importMsg"></div>
-      <label class="radio" style="margin-top:6px"><input type="checkbox" id="impDaily"> Import automatically every school day at about 7am</label>
+      <label class="radio" style="margin-top:6px"><input type="checkbox" id="impDaily"> Import automatically every school day at <input type="time" id="impTime" value="18:00" step="300"></label>
+      <p class="hint" style="margin:2px 0 0">Choose a time after the afternoon register (after 3:30pm), so each import covers one whole day and the app can record who missed which day. Before 8:50am also works: it counts for the previous school day. Imports during the school day still update the figures but aren't used for the day-by-day record. Google runs it within about 15 minutes of the time you choose.</p>
     </div>
 
     <div class="panel" id="uploadPanel">
@@ -873,6 +924,7 @@ const TODAY = iso(new Date());
 function exampleClosed(){
   const c = {};
   const range = (a,b,t) => { for(let s=a; s<=b; s=addDays(s,1)){ const w=parseISO(s).getDay(); if(w>0&&w<6) c[s]=t; } };
+  range('2026-10-26','2026-10-30','hol');
   range('2026-12-21','2027-01-01','hol'); c['2027-01-04']='inset';
   range('2027-02-15','2027-02-19','hol');
   c['2027-03-26']='hol'; range('2027-03-29','2027-04-09','hol');
@@ -1045,6 +1097,29 @@ function seed(){
       c.u = total; const gain = Math.min(total, Math.floor(ru()*4)); prev[id].u = total - gain;
       daily.forEach((r,i) => { if(r[id]) r[id].u = total - Math.round(gain*(1 - (i+1)/daily.length)); }); }); }
   state.uploads = [{date:prevDate, rows:prev}].concat(days.map((d,i) => ({date:d, rows:daily[i]})));
+  { // made-up day-by-day record (the live app builds this from each day's import)
+    const dates = []; for(let s = '2026-09-03'; s <= today; s = addDays(s,1)) if(isSchoolDay(s)) dates.push(s);
+    const codes = {}, rd = mulberry(11);
+    Object.keys(cur).forEach(id => {
+      const c = cur[id], miss = Math.max(0.01, 1 - c.A/c.P), kind = (+id) % 11, chars = [];
+      let ill = kind===3 ? Math.floor(rd()*(dates.length-8)) : -1;
+      dates.forEach((d, i) => {
+        const w = parseISO(d).getDay(), r = rd();
+        const nextClosed = !isSchoolDay(addDays(d, w===5 ? 3 : 1)), prevClosed = !isSchoolDay(addDays(d, w===1 ? -3 : -1));
+        let ch = r < miss*0.35 ? 'A' : r < miss*0.5 ? 'H' : 'P';
+        if(kind===0 && w===1 && rd() < 0.7) ch = 'A';                                   // Mondays
+        if(kind===1 && (w===1 || w===5) && rd() < 0.45) ch = 'A';                        // long weekends
+        if(kind===2 && rd() < 0.12) ch = 'H';                                            // half days
+        if(kind===3 && i >= ill && i < ill+5) ch = 'A';                                  // a block of illness
+        if(kind===4 && rd() < 0.13) ch = 'A';                                            // scattered days
+        if(kind===5 && w===2 && rd() < 0.55) ch = rd() < .5 ? 'h' : 'a';                 // lates on Tuesdays
+        if(kind===6 && (nextClosed || prevClosed)) ch = 'A';                             // round holidays
+        if(kind===7 && w===3 && rd() < 0.6) ch = 'A';                                    // Wednesdays (a timetable link)
+        chars.push(ch);
+      });
+      codes[id] = chars.join('');
+    });
+    state.days = {dates, codes}; }
   { const back = schoolDaysBack(today, 12);   // made-up U-code check-ins so the U codes tab shows a mix of due, coming up and done
     Object.keys(cur).forEach(id => { const u = cur[id].u; if(u < 5) return; const k = (+id) % 4;
       if(k===1) state.log.push({sid:+id, type:'ucheck', m:u-1, date:back[3], staff:'Mrs Ashworth'});
@@ -1176,10 +1251,11 @@ function bootFromServer(silent){
     // rebuild each day's rows from today's student details plus the compact history
     const info0 = {}; (b.current||[]).forEach(s => info0[s.id] = s);
     const uploads = (b.snaps||[]).map(sn => { const rows = {}; Object.keys(sn.d).forEach(id => { const c = info0[id]; if(c) rows[id] = {...c, P:sn.d[id][0], A:sn.d[id][1], u: sn.d[id].length > 2 ? sn.d[id][2] : null}; }); return {date:sn.date, rows}; });
-    state = {settings:b.settings, uploads, firstListed:b.firstListed||{}, log:b.log||[], members:b.members||{}, staff:b.staff||[], people:b.people||[], cover:b.cover||{}, tutors:b.tutors||{}, lastImport:b.lastImport||'', staffCodesCount: b.staffCodes ? b.staffCodes.count : 0, importError:b.importError||''};
+    state = {settings:b.settings, uploads, firstListed:b.firstListed||{}, log:b.log||[], members:b.members||{}, staff:b.staff||[], people:b.people||[], cover:b.cover||{}, days:b.days||{dates:[],codes:{}}, tutors:b.tutors||{}, lastImport:b.lastImport||'', staffCodesCount: b.staffCodes ? b.staffCodes.count : 0, importError:b.importError||''};
     user = b.user; viewOptions = b.viewOptions || null;
     normaliseState();
     TT = b.tt ? buildTT(b.tt.classes, b.tt.map) : null; TT_META = b.tt ? b.tt.meta : null;
+    if(user.role==='tutor' && !(user.forms||[]).length && !user.viewing && (b.forms||[]).length){ $('loading').classList.remove('on'); showFormPicker(b.forms||[]); return; }   // pick a form first: until then they can see no students
     if(!state.uploads.length){
       $('loading').classList.add('on');
       if(vpLike(user.role)){ $('loadingMsg').textContent = 'Welcome, '+user.name+'. There is no attendance data yet.'; $('firstUp').style.display = ''; $('fuDate').value = $('fuDate').value || TODAY; }
@@ -1218,6 +1294,12 @@ const curUpload = () => state.uploads[state.uploads.length-1];
 function prevUpload(){ // the upload about two school weeks back, for "change since"
   if('prev' in MEMO) return MEMO.prev;
   return MEMO.prev = prevUploadCalc();
+}
+function prev2Upload(){   // about four school weeks back, for "the 2 weeks before"
+  if('prev2' in MEMO) return MEMO.prev2;
+  const u = state.uploads, p = prevUpload(); if(!p) return MEMO.prev2 = null;
+  const cutoff = schoolDaysBack(p.date, 10).pop(), r = u.filter(x => x.date <= cutoff).pop();
+  return MEMO.prev2 = (r && r.date < p.date) ? r : null;
 }
 function prevUploadCalc(){
   const u = state.uploads; if(u.length<2) return null;
@@ -1356,7 +1438,15 @@ function infoCalc(s){
   // attendance in the last two weeks on its own (days attended / days possible in that window), so it reads the same all year
   const dP = prev ? s.P - prev.P : 0, dA = prev ? s.A - prev.A : 0;
   const recent = prev && dP > 0 ? {pct: Math.max(0, Math.min(100, dA/dP*100)), a: Math.max(0, dA), p: dP, from: prevUpload().date} : null;
-  return {p, logs, rewarded, activeGoal, nextM, target, need, best, reachable, byDate, rewardDue, last, sinceContact, inScope, first, isNew, list, checkDue, ciDone, ciMax, finished, doneOn, doneHow, outstanding, overdue, gap, recent, notinToday, change, atGoal, offTrack, drop, streak, tg, tStatus, groups, ever, nextNeed, tutorWin, tutorChat, tutorAway,
+  let trend = null;
+  if(recent){
+    const p2u = prev2Upload(), p2 = p2u && p2u.rows[s.id];
+    const olderP = p2 ? prev.P - p2.P : 0, older = p2 && olderP > 0 ? {pct: Math.max(0, Math.min(100, (prev.A - p2.A)/olderP*100)), label:'the 2 weeks before', a: prev.A - p2.A, p: olderP}
+      : prev.P > 0 ? {pct: prev.A/prev.P*100, label:'the rest of the year', a: prev.A, p: prev.P} : null;
+    if(older){ const diffDays = (recent.pct - older.pct)/100 * recent.p;   // in days over the fortnight
+      trend = {dir: diffDays >= 1 ? 'up' : diffDays <= -1 ? 'down' : 'flat', diffDays, recent, older}; }
+  }
+  return {p, logs, rewarded, activeGoal, nextM, target, need, best, reachable, byDate, rewardDue, last, sinceContact, inScope, first, isNew, list, checkDue, ciDone, ciMax, finished, doneOn, doneHow, outstanding, overdue, gap, recent, trend, notinToday, change, atGoal, offTrack, drop, streak, tg, tStatus, groups, ever, nextNeed, tutorWin, tutorChat, tutorAway,
     need90: daysNeeded(s.A,s.P,.9), need95: daysNeeded(s.A,s.P,.95), L};
 }
 
@@ -1400,6 +1490,127 @@ function uInfo(s){
     if(outstanding) overdue = due < TODAY ? schoolDaysBetween(due, TODAY) : 0;
   }
   return MEMO[k] = {now, total:s.u, base, from, min, steps, N, step, rounds, doneN, triggered, trigDate, due, outstanding, overdue, doneToday, last: logs[logs.length-1]||null};
+}
+
+/* ---------- patterns from the day-by-day record ---------- */
+const DAY_MISS = {P:0, H:0.5, h:0.5, A:1, a:1};
+const PAT_MIN = 15;   // school days of record needed before patterns are shown
+const SUBJ_NAMES = {MA:'Maths', EN:'English', SC:'Science', BI:'Biology', CH:'Chemistry', PH:'Physics', PE:'PE', HI:'History', GG:'Geography', GE:'Geography', FR:'French', SP:'Spanish', GN:'German', AR:'Art', MU:'Music', DR:'Drama', RE:'RE', RS:'RE', CS:'Computing', IT:'Computing', TE:'Technology', DT:'Technology', FT:'Food', PS:'PSHE', BS:'Business', SO:'Sociology', PY:'Psychology'};
+function subjectOf(l){
+  if(!l) return '';
+  if(l.what==='PE') return 'PE';
+  const m = String(l.cls||'').match(/\/([A-Za-z]+)/); if(!m) return '';
+  const code = m[1].replace(/\d+$/,'');
+  if(typeof SUBJ!=='undefined' && SUBJ[code]) return SUBJ[code].n;
+  return SUBJ_NAMES[code.slice(0,2).toUpperCase()] || code;
+}
+function dayRecord(s){
+  const d = state.days || {}, codes = (d.codes||{})[String(s.id)] || '', dates = d.dates || [];
+  return dates.map((date, i) => ({date, c: codes[i] || '-', w: parseISO(date).getDay()}));
+}
+function rateOver(list){ const v = list.filter(x => x.c in DAY_MISS); return v.length ? {pct: 100 - v.reduce((a,x) => a + DAY_MISS[x.c], 0)/v.length*100, n: v.length} : null; }
+function patternsOf(s){
+  const k = 'pat:'+s.id; if(MEMO[k] !== undefined) return MEMO[k];
+  const all = dayRecord(s), valid = all.filter(x => x.c in DAY_MISS), win = valid.slice(-60);
+  const res = {all, recorded: valid.length, enough: valid.length >= PAT_MIN, tags: [], findings: [], eff: {}};
+  MEMO[k] = res;
+  if(!res.enough) return res;
+  const absent = win.filter(x => DAY_MISS[x.c]===1), missOf = l => l.reduce((a,x) => a + DAY_MISS[x.c], 0);
+  const add = (key, label, text, prio) => res.tags.push({key, label, text, prio});
+  // 1-2. day of the week, and long weekends (Mondays and Fridays together)
+  const dayStat = w => { const on = win.filter(x => x.w===w), off = win.filter(x => x.w!==w); return {w, n: on.length, off: on.filter(x => DAY_MISS[x.c]===1).length, r: on.length ? missOf(on)/on.length : 0, rOff: off.length ? missOf(off)/off.length : 0}; };
+  const ds = [1,2,3,4,5].map(dayStat), hot = d => d.n >= 3 && d.off >= 2 && d.r >= 0.3 && d.r >= 2*d.rOff;
+  const fm = absent.filter(x => x.w===1 || x.w===5);
+  let dayFlag = null;
+  const mon = ds[0], fri = ds[4], restR = (() => { const o = win.filter(x => x.w>=2 && x.w<=4); return o.length ? missOf(o)/o.length : 0; })();
+  if(fm.length >= 4 && mon.off >= 2 && fri.off >= 2 && fm.length >= 0.6*absent.length && (mon.r+fri.r)/2 >= 2*restR)
+    add('weekend', 'Long weekends', `Long weekends: ${fm.length} of ${absent.length} days off are Mondays or Fridays`, 1);
+  else {
+    const d = ds.filter(x => hot(x) && x.off >= 3 && x.r >= 0.4).sort((a,b) => b.r - a.r)[0];
+    if(d){ dayFlag = d.w; add('day'+d.w, DAYNAME[d.w]+'s', `Misses ${DAYNAME[d.w]}s: off ${d.off} of the last ${d.n}`, 1); }
+  }
+  // 3. around holidays and INSET
+  const edge = x => { const nxt = addDays(x.date, x.w===5 ? 3 : 1), prv = addDays(x.date, x.w===1 ? -3 : -1); return closedOn(nxt) || closedOn(prv); };
+  const edges = win.filter(edge), nearHol = edges.filter(x => DAY_MISS[x.c]===1), allR = absent.length / win.length;
+  if(nearHol.length >= 2 && nearHol.length/edges.length >= Math.max(0.5, 3*allR)) add('hol', 'Round holidays', `Off just before or after a holiday or INSET day: ${nearHol.length} of ${edges.length} times`, 3);
+  // 4. half days
+  const halves = win.filter(x => DAY_MISS[x.c]===0.5);
+  if(halves.length >= 4 && halves.length >= 0.06*win.length) add('half', 'Half days', `${halves.length} half days missed (appointments, arriving late or leaving early?)`, 5);
+  // 5. single days vs blocks
+  const runs = []; let cur = 0;
+  win.forEach(x => { if(DAY_MISS[x.c]===1) cur++; else { if(cur) runs.push(cur); cur = 0; } }); if(cur) runs.push(cur);
+  const singles = runs.filter(r => r===1).length, blocks = runs.filter(r => r>=3);
+  if(singles >= 5 && singles >= 0.7*absent.length && !dayFlag && !res.tags.some(x => x.key==='weekend')) add('odd', 'Odd days off', `${singles} single days off rather than blocks of illness`, 4);
+  else if(blocks.length && absent.length >= 3 && blocks.reduce((a,b)=>a+b,0) >= 0.6*absent.length) res.findings.push(`Most days off were in ${blocks.length===1?'one block':blocks.length+' blocks'} (${blocks.join(', ')} days), which usually means illness`);
+  // 6. linked to the timetable
+  if(hasTimetable()){
+    const subjDays = {};
+    for(let w = 1; w <= 5; w++) ['P1','P2','P3','P4','P5'].forEach(pk => { const sub = subjectOf(lessonFor(s, w, pk)); if(sub){ (subjDays[sub] ||= {days:new Set(), when:[]}); subjDays[sub].days.add(w); subjDays[sub].when.push(DAYNAME[w].slice(0,3)+' '+pk); } });
+    let best = null;
+    Object.entries(subjDays).forEach(([sub, o]) => {
+      if(o.days.size >= 4) return;   // on most days: tells us nothing
+      const on = win.filter(x => o.days.has(x.w)), off = win.filter(x => !o.days.has(x.w)); if(on.length < 4) return;
+      const nOn = on.filter(x => DAY_MISS[x.c]>0).length, rOn = missOf(on)/on.length, rOff = off.length ? missOf(off)/off.length : 0;
+      if(nOn >= 3 && rOn >= 0.3 && rOn >= 2*rOff && (!best || rOn/(rOff||0.01) > best.ratio)) best = {sub, nOn, n:on.length, when:o.when, ratio:rOn/(rOff||0.01)};
+    });
+    if(best && !dayFlag) add('tt', best.sub+' days', `More often off on days with ${best.sub} (${best.when.slice(0,3).join(', ')}): ${best.nOn} of ${best.n}`, 2);
+    if(dayFlag){   // say what is on that day
+      const subs = ['P1','P2','P3','P4','P5'].map(pk => ({pk, sub: subjectOf(lessonFor(s, dayFlag, pk))})).filter(x => x.sub && subjDays[x.sub] && subjDays[x.sub].days.size <= 2);
+      const tg = res.tags.find(x => x.key==='day'+dayFlag);
+      if(subs.length && tg) tg.text += ` (${DAYNAME[dayFlag]}s have ${subs.slice(0,2).map(x => x.sub+' '+x.pk).join(' and ')})`;
+    }
+  }
+  // 7. lates (U codes)
+  const lates = win.filter(x => x.c==='h' || x.c==='a');
+  if(lates.length >= 3){
+    const byW = [0,0,0,0,0,0,0]; lates.forEach(x => byW[x.w]++); const top = byW.indexOf(Math.max(...byW));
+    if(byW[top] >= 0.5*lates.length && byW[top] >= 2) add('late'+top, 'Late on '+DAYNAME[top].slice(0,3), `Late after the register closed ${lates.length} times, ${byW[top]} on ${DAYNAME[top]}s`, 3);
+    else res.findings.push(`Late after the register closed on ${lates.length} days`);
+  }
+  // 8-10. what follows a conversation, a reward, a return from absence
+  const idx = {}; all.forEach((x,i) => idx[x.date] = i);
+  const around = (date, n) => { let i = all.findIndex(x => x.date > date); if(i < 0) return null; const after = all.slice(i).filter(x => x.c in DAY_MISS).slice(0, n), before = all.slice(0, i).filter(x => x.c in DAY_MISS && x.date < date).slice(-n); return after.length >= Math.ceil(n*0.6) && before.length >= Math.ceil(n*0.6) ? {b: rateOver(before).pct, a: rateOver(after).pct} : null; };
+  const contacts = logsFor(s.id).filter(l => l.type==='checkin' || l.type==='goal').map(l => l.date).filter((d,i,arr) => arr.indexOf(d)===i);
+  const ce = contacts.map(d => around(d, 5)).filter(Boolean);
+  if(ce.length){ const b = ce.reduce((a,x)=>a+x.b,0)/ce.length, a = ce.reduce((a,x)=>a+x.a,0)/ce.length; res.eff.checkin = {b, a, n: ce.length};
+    res.findings.push(`In the 5 school days after ${ce.length===1?'a check-in':'their '+ce.length+' check-ins'}: ${Math.round(a)}% (${Math.round(b)}% in the 5 before)`); }
+  const rw = logsFor(s.id).filter(l => l.type==='reward').map(l => around(l.date, 10)).filter(Boolean);
+  if(rw.length){ const b = rw.reduce((a,x)=>a+x.b,0)/rw.length, a = rw.reduce((a,x)=>a+x.a,0)/rw.length; res.eff.reward = {b, a, n: rw.length};
+    if(a <= b - 10) add('rwdip', 'Dipped after reward', `Attendance dropped after their reward: ${Math.round(a)}% in the 10 days after, ${Math.round(b)}% before`, 4); }
+  let returns = 0, reoff = 0;
+  for(let i = 0; i < valid.length; i++){
+    if(DAY_MISS[valid[i].c]===1 && valid[i+1] && DAY_MISS[valid[i+1].c]===1){
+      let j = i; while(valid[j] && DAY_MISS[valid[j].c]===1) j++;
+      if(valid[j]){ returns++; if(valid.slice(j+1, j+6).some(x => DAY_MISS[x.c]===1)) reoff++; }
+      i = j;
+    }
+  }
+  res.eff.returns = {returns, reoff};
+  if(reoff >= 2 && reoff >= 0.5*returns && !res.tags.some(x => x.key==='weekend')) add('reoff', 'Off again soon', `Off again within a week of coming back, ${reoff} of ${returns} times`, 3);
+  if(dayFlag && res.tags.some(x => x.key==='late'+dayFlag)) res.tags = res.tags.filter(x => x.key!=='day'+dayFlag);   // the U codes say it better
+  res.tags.sort((a,b) => a.prio - b.prio);
+  return res;
+}
+const patTags = (s, max) => { if(!state.days || !(state.days.dates||[]).length) return ''; const p = patternsOf(s); if(!p.enough || !p.tags.length) return '';
+  const show = p.tags.slice(0, max||2); return ' ' + show.map(x => `<span class="pattag" title="${esc(x.text)}">⟲ ${esc(x.label)}</span>`).join(' ') + (p.tags.length > show.length ? ` <span class="pattag more" title="${esc(p.tags.slice(show.length).map(x=>x.text).join('; '))}">+${p.tags.length-show.length}</span>` : ''); };
+const DAY_LABEL = {P:'In', H:'Missed one session', h:'Missed one session (late after the register closed)', A:'Absent', a:'Absent (late after the register closed)', '?':'Absent at some point in a gap between imports', '!':'Totals corrected', '-':'No record'};
+function stripHTML(s){
+  const p = patternsOf(s), recent = p.all.filter(x => x.w>=1 && x.w<=5).slice(-40);
+  if(!recent.length) return '';
+  // lay the last 8 weeks out Monday to Friday, with holidays shown as gaps
+  const first = recent[0].date, start = addDays(first, -((parseISO(first).getDay()+6)%7)), byDate = {}; recent.forEach(x => byDate[x.date] = x.c);
+  const weeks = []; for(let w0 = start; w0 <= recent[recent.length-1].date; w0 = addDays(w0, 7)){ const wk = []; for(let i = 0; i < 5; i++){ const d = addDays(w0, i); wk.push({d, c: byDate[d] || (closedOn(d) ? 'hol' : '')}); } weeks.push(wk); }
+  return `<div class="strip"><div class="striphd"><span>Last ${weeks.length} weeks</span><span class="cellmeta">M T W T F</span></div>
+    <div class="stripgrid">${weeks.map(wk => `<div class="stripwk"><span class="wkl">${nice(wk[0].d).replace(/^\w+ /,'')}</span>${wk.map(x => `<i class="sd sd-${x.c==='hol'?'hol':x.c==='?'?'q':x.c==='!'?'x':x.c==='-'?'n':x.c==='P'?'p':DAY_MISS[x.c]===1?'a':DAY_MISS[x.c]===0.5?'h':'e'}${x.c==='h'||x.c==='a'?' late':''}" title="${nice(x.d)}: ${x.c==='hol'?'Holiday or INSET':DAY_LABEL[x.c]||'Not recorded yet'}"></i>`).join('')}</div>`).join('')}</div>
+    <div class="stripkey"><span><i class="sd sd-p"></i>In</span><span><i class="sd sd-h"></i>Half day</span><span><i class="sd sd-a"></i>Absent</span><span><i class="sd sd-a late"></i>U code</span><span><i class="sd sd-hol"></i>Holiday</span></div></div>`;
+}
+function patternsBoxHTML(s){
+  if(!state.days || !(state.days.dates||[]).length) return '';
+  const p = patternsOf(s);
+  const items = p.tags.map(x => x.text).concat(p.findings);
+  return `<div class="patbox"><div class="grptitle">Patterns</div>${stripHTML(s)}
+    ${!p.enough ? `<p class="cellmeta">Patterns show once there are ${PAT_MIN} school days of daily records (${p.recorded} so far).</p>`
+      : items.length ? `<ul class="patlist">${items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="cellmeta">No patterns stand out.</p>'}</div>`;
 }
 
 /* ---------- rendering: lists ---------- */
@@ -1555,8 +1766,8 @@ function cardHTML({s,f,w}, done){
   const side = done ? `<span class="donebadge${f.doneHow==='notin'?' notin':''}">${DONE_LABEL[f.doneHow]||'✓ Done'}</span>`
     : `<span class="cardside">${curList==='check'?statusShort(f):''}${f.outstanding?`<span class="notinbtn" data-notin="${esc(s.id)}" role="button" title="Not in school today: they come back tomorrow">Not in</span>`:''}</span>`;
   return `<button class="card${String(s.id)===String(selId)?' sel':''}${gs.length?' ingroup':''}${done?' done':''}" data-id="${esc(s.id)}"${gs.length?` style="border-left-color:${groupCol(gs[0])[0]}"`:''}>
-      ${gs.length ? `<div class="gband">${gs.map(gPill).join('')}</div>` : ''}<div class="nm">${esc(s.name)}</div><div class="pct">${fmtPct(f.p)}</div>
-      <div class="meta">${esc(s.year||'No year')} · ${esc(s.tutor)}${s.da?' <span class="datag">DA</span>':''} ${streakTxt(f)}${covTag(s)}</div>${side}
+      ${gs.length ? `<div class="gband">${gs.map(gPill).join('')}</div>` : ''}<div class="nm">${esc(s.name)}</div><div class="pct">${fmtPct(f.p)}${f.trend?' '+trendTag(f):''}</div>
+      <div class="meta">${esc(s.year||'No year')} · ${esc(s.tutor)}${s.da?' <span class="datag">DA</span>':''} ${streakTxt(f)}${covTag(s)}${patTags(s)}</div>${side}
       <div class="goal">${goalShort(f)}${f.byDate&&!f.rewardDue?' <span class="cellmeta">· by '+nice(f.byDate)+'</span>':''}${curList==='check'&&f.ciMax&&!done?' '+dots(f.ciDone, f.ciMax):''}</div>
       ${hasTimetable() && !done ? `<div class="where">${PIN}<span>${w ? (w.now ? placeHTML(w)+' <span class="cellmeta">now</span>' : '<span class="cellmeta">Next '+DAYNAME[w.day].slice(0,3)+' '+w.per+':</span> '+placeHTML(w)) : 'No timetable'}</span><span class="loc">${w?locLabel(w.room):''}</span></div>` : ''}
     </button>`;
@@ -1608,7 +1819,7 @@ $('viewAs').onchange = e => {
 let vpSort = {k:'pct', dir:1}, vpSel = new Set(), vpLimit = 100, vpRows = [];
 const VP_COLS = [
   ['name','Student', x => x.s.name], ['year','Year', x => yearNum(x.s.year)], ['form','Form', x => x.s.tutor], ['da','DA', x => x.s.da?0:1],
-  ['pct','Attendance', x => x.f.p], ['recent','Last 2 weeks', x => x.f.recent ? x.f.recent.pct : -1], ['next','Next', x => x.f.target ?? 999],
+  ['pct','Attendance', x => x.f.p], ['trend','Trend', x => x.f.trend ? x.f.trend.diffDays : -999], ['next','Next', x => x.f.target ?? 999],
   ['days','Days', x => x.f.rewardDue ? -1 : x.f.reachable ? x.f.need : 999], ['status','Status', x => vpStatus(x.f)[1]], ['overdue','Overdue', x => x.f.overdue ?? -1],
   ['groups','Groups', x => x.f.groups.map(g=>g.name).join(', ') || '~'], ['last','Last seen', x => x.f.last ? x.f.last.date : '0']];
 function vpStatus(f){
@@ -1625,7 +1836,7 @@ const VP_TIPS = {
   form:'Form group.',
   da:'Disadvantaged: marked Y in the PP (or FSM) column of the attendance file.',
   pct:'Attendance so far this year: days present ÷ days possible.',
-  recent:'Attendance over roughly the last two school weeks on its own: days present ÷ days possible in that window. Green if it is at or above their overall %, red if below. Unlike the year figure, this reads the same in September and June.',
+  trend:'Attendance over the last 2 school weeks compared with the 2 weeks before (or with the rest of the year if there isn\'t that much data yet). ↑ improving, ↓ getting worse, → about the same. It only shows ↑ or ↓ for a difference of at least one full day over the fortnight. Hover for the figures.',
   next:'The next milestone they are working towards (10% steps up to 90%, then 95%).',
   days:'School days in a row they need to attend to reach the next milestone.',
   status:'Where they are on the lists today: New, Check-in due, Declining, Needs goal, Reward due, done today, or not on a list.',
@@ -1635,6 +1846,9 @@ const VP_TIPS = {
 function fillVPHelp(){ const el = $('vpHelp'); if(!el || el.dataset.done) return; el.dataset.done = '1';
   el.innerHTML = VP_COLS.map(([k,l]) => `<dt>${esc(l)}</dt><dd>${esc(VP_TIPS[k]||'')}</dd>`).join(''); }
 const fmtD = n => (Math.round(n*2)/2).toString().replace(/\.0$/,'');
+const ARROW = {up:'↑', down:'↓', flat:'→'}, ARROW_WORD = {up:'Improving', down:'Getting worse', flat:'About the same'};
+function trendTip(f){ const t = f.trend; return t ? `${ARROW_WORD[t.dir]}: ${fmtD(t.recent.a)} of ${fmtD(t.recent.p)} days in the last 2 weeks (${Math.round(t.recent.pct)}%), against ${Math.round(t.older.pct)}% in ${t.older.label}` : 'Needs at least two uploads with new school days between them'; }
+function trendTag(f){ const t = f.trend; if(!t) return `<span class="cellmeta" title="${esc(trendTip(f))}">–</span>`; return `<span class="arrow ${t.dir}" title="${esc(trendTip(f))}" aria-label="${ARROW_WORD[t.dir]}">${ARROW[t.dir]}</span>`; }
 function recentTag(f){
   const r = f.recent; if(!r) return '<span class="cellmeta" title="Needs two uploads with new school days between them">–</span>';
   const up = f.p==null || r.pct >= f.p - 0.05;
@@ -1649,11 +1863,11 @@ function renderVPTable(rows){
   const ids = new Set(rows.map(x => String(x.s.id)));
   [...vpSel].forEach(id => { if(!curUpload().rows[id]) vpSel.delete(id); });
   const shown = rows.slice(0, vpLimit), allTicked = rows.length && rows.every(x => vpSel.has(String(x.s.id)));
-  $('vpTable').innerHTML = `<thead><tr><th class="ck"><input type="checkbox" id="vpAll" ${allTicked?'checked':''} title="Tick all ${rows.length}"></th>${VP_COLS.map(([k,l]) => `<th data-sort="${k}" title="${esc(VP_TIPS[k]||'')}" class="${['pct','recent','days','next','overdue'].includes(k)?'num ':''}sortable">${l}${vpSort.k===k ? (vpSort.dir>0?' ▲':' ▼') : ''}</th>`).join('')}</tr></thead><tbody>` +
+  $('vpTable').innerHTML = `<thead><tr><th class="ck"><input type="checkbox" id="vpAll" ${allTicked?'checked':''} title="Tick all ${rows.length}"></th>${VP_COLS.map(([k,l]) => `<th data-sort="${k}" title="${esc(VP_TIPS[k]||'')}" class="${['pct','trend','days','next','overdue'].includes(k)?'num ':''}sortable">${l}${vpSort.k===k ? (vpSort.dir>0?' ▲':' ▼') : ''}</th>`).join('')}</tr></thead><tbody>` +
     (shown.map(({s,f}) => { const id = String(s.id);
       return `<tr data-id="${esc(id)}" class="${vpSel.has(id)?'sel':''}"><td class="ck"><input type="checkbox" data-ck="${esc(id)}" ${vpSel.has(id)?'checked':''}></td>
         <td><b>${esc(s.name)}</b></td><td>${esc(String(yearNum(s.year)||''))}</td><td>${esc(s.tutor)}</td><td>${s.da?'<span class="datag">DA</span>':''}</td>
-        <td class="num"><b>${fmtPct(f.p)}</b></td><td class="num">${recentTag(f)}</td>
+        <td class="num"><b>${fmtPct(f.p)}</b></td><td class="num">${trendTag(f)}</td>
         <td class="num">${f.target!=null?f.target+'%':''}</td><td class="num">${f.target==null?'':f.rewardDue?'✓':f.reachable?fmtDays(f.need).replace(' days','').replace(' day',''):'–'}</td>
         <td>${vpStatus(f)[0]}</td><td class="num">${overdueTxt(f)}</td><td>${f.groups.map(gPill).join(' ')}</td><td class="cellmeta">${f.last?nice(f.last.date):''}</td></tr>`; }).join('') || '<tr><td colspan="13" class="cellmeta">No students match.</td></tr>') + '</tbody>';
   $('vpMore').style.display = rows.length > vpLimit ? '' : 'none';
@@ -1700,7 +1914,7 @@ function uCardHTML({s, u}, done){
     : `<span class="st">Due ${nice(u.due)}</span>`;
   return `<button class="card${done?' done':''}" data-id="${esc(s.id)}">
     <div class="nm">${esc(s.name)}</div><div class="pct ucount">${u.now}<small> U</small></div>
-    <div class="meta">${esc(s.year||'No year')} · ${esc(s.tutor)}${s.da?' <span class="datag">DA</span>':''} · ${fmtPct(info(s).p)}</div>${when}
+    <div class="meta">${esc(s.year||'No year')} · ${esc(s.tutor)}${s.da?' <span class="datag">DA</span>':''} · ${fmtPct(info(s).p)}${patTags(s)}</div>${when}
     <div class="goal">${dots(u.step, u.N, 'U-code check-in')} <span class="cellmeta">check-in ${u.step+1} of ${u.N}</span>${u.rounds?' <span class="cellmeta">· round '+(u.rounds+1)+'</span>':''}${u.last?' <span class="cellmeta">· last '+nice(u.last.date)+'</span>':''}</div>
     ${hasTimetable() && !done ? `<div class="where">${PIN}<span>${w ? (w.now ? placeHTML(w)+' <span class="cellmeta">now</span>' : '<span class="cellmeta">Next '+DAYNAME[w.day].slice(0,3)+' '+w.per+':</span> '+placeHTML(w)) : 'No timetable'}</span><span class="loc">${w?locLabel(w.room):''}</span></div>` : ''}
   </button>`;
@@ -1874,6 +2088,78 @@ $('coverPanel').addEventListener('change', e => {
   measure(); window.addEventListener('resize', measure); window.addEventListener('orientationchange', () => { sab = 0; setTimeout(measure, 300); });
 }
 
+/* ---------- Patterns tab (VP, Attendance Manager, Learning Leaders) ---------- */
+let ptPick = '';
+const PAT_FAMILY = t => /^day\d/.test(t.key) ? 'Same weekday' : t.key==='weekend' ? 'Long weekends' : t.key==='tt' ? 'Subject days' : t.key==='hol' ? 'Round holidays' : t.key==='half' ? 'Half days' : t.key==='odd' ? 'Odd days off' : /^late/.test(t.key) ? 'U codes on a weekday' : t.key==='rwdip' ? 'Dipped after reward' : t.key==='reoff' ? 'Off again soon' : 'Other';
+const pctCol = v => { if(v==null) return '#f3f4f6'; const k = Math.max(0, Math.min(1, v/15)); return `hsl(${Math.round(130 - 130*k)}, 60%, ${Math.round(92 - 30*k)}%)`; };   // % of sessions missed: green (0) to red (15%+)
+function renderPatternsTab(){
+  const d = state.days || {dates:[], codes:{}}, scope = students(), dates = d.dates || [];
+  $('ptTitle').textContent = 'Patterns' + (isPastoral(user.role) ? ' · '+user.year : '');
+  if(!dates.length){ $('ptStatus').textContent = ''; $('ptBody').innerHTML = `<div class="panel"><p>The day-by-day record starts with the first daily import. ${API ? 'Turn on the daily import in Settings (after 3:30pm), and patterns will appear here after about three weeks.' : ''}</p></div>`; return; }
+  const win = dates.slice(-60), wi = dates.length - win.length;
+  let q = 0, x = 0; scope.forEach(s => { const c = (d.codes[String(s.id)]||'').slice(wi); for(const ch of c){ if(ch==='?') q++; if(ch==='!') x++; } });
+  $('ptStatus').innerHTML = `Recorded every school day since <b>${nice(dates[0])}</b>: ${dates.length} school days, latest ${nice(dates[dates.length-1])}. Charts use the last ${win.length} school days.` + (q||x ? ` <span class="cellmeta">${q ? q+' student-days fell in a gap between imports and can\'t be placed. ' : ''}${x ? x+' were register corrections and are left out.' : ''}</span>` : '');
+  if(dates.length < PAT_MIN){ $('ptBody').innerHTML = `<div class="panel"><p>Patterns appear once there are ${PAT_MIN} school days of records. ${dates.length} so far.</p></div>`; return; }
+  // per-student, per-day missed fraction over the window
+  const rec = scope.map(s => ({s, c:(d.codes[String(s.id)]||'').slice(wi)}));
+  const cell = (filter, dayFilter) => { let m = 0, n = 0; rec.forEach(r => { if(!filter(r.s)) return; for(let i = 0; i < win.length; i++){ const ch = r.c[i]; if(!(ch in DAY_MISS) || !dayFilter(i)) continue; m += DAY_MISS[ch]; n++; } }); return n ? {pct: m/n*100, n} : null; };
+  const wd = win.map(dt => parseISO(dt).getDay());
+  const years = [...new Set(scope.map(s => s.year||'No year'))].sort((a,b) => yearNum(a)-yearNum(b));
+  const f1 = v => v==null ? '' : v.toFixed(1)+'%';
+  // 1. weekday x year heatmap
+  const heat = `<div class="panel"><h2>Absence by day of the week</h2><p class="hint">% of sessions missed. Darker red means more missed.</p>
+    <div class="scroll"><table class="heat"><thead><tr><th></th>${[1,2,3,4,5].map(w => `<th>${DAYNAME[w].slice(0,3)}</th>`).join('')}<th>All days</th></tr></thead><tbody>
+    ${(years.length > 1 ? years : []).concat(['All']).map(y => { const yf = y==='All' ? () => true : s => (s.year||'No year')===y;
+      return `<tr><th>${esc(y==='All' ? (isPastoral(user.role) ? user.year : 'Whole school') : y)}</th>${[1,2,3,4,5].map(w => { const c = cell(yf, i => wd[i]===w); return `<td style="background:${pctCol(c&&c.pct)}">${c ? f1(c.pct) : ''}</td>`; }).join('')}<td class="allc">${f1((cell(yf, () => true)||{}).pct)}</td></tr>`; }).join('')}
+    </tbody></table></div></div>`;
+  // 2. worst days
+  const perDay = win.map((dt, i) => ({dt, c: cell(() => true, j => j===i)})).filter(x => x.c && x.c.n >= 5).sort((a,b) => b.c.pct - a.c.pct);
+  const worst = `<div class="panel"><h2>Worst days</h2><p class="hint">The school days with the most sessions missed.</p>
+    <table class="plaint">${perDay.slice(0, 6).map(x => `<tr><td>${nice(x.dt)}</td><td class="num">${f1(x.c.pct)} missed</td><td class="cellmeta">${closedOn(addDays(x.dt, parseISO(x.dt).getDay()===5?3:1)) ? 'before a holiday' : closedOn(addDays(x.dt, parseISO(x.dt).getDay()===1?-3:-1)) ? 'after a holiday' : ''}</td></tr>`).join('')}</table></div>`;
+  // 3. form hot spots
+  const forms = [...new Set(scope.map(s => s.tutor))].filter(isFormGroup);
+  const spots = [];
+  forms.forEach(fm => { const ff = s => s.tutor===fm, all = cell(ff, () => true); if(!all) return;
+    [1,2,3,4,5].forEach(w => { const c = cell(ff, i => wd[i]===w); if(c && c.n >= 20 && c.pct >= 8 && c.pct >= 1.5*all.pct) spots.push({fm, w, pct:c.pct, avg:all.pct}); }); });
+  spots.sort((a,b) => b.pct/b.avg - a.pct/a.avg);
+  const hot = `<div class="panel"><h2>Form hot spots</h2><p class="hint">Forms with a weekday well above their usual absence.</p>
+    ${spots.length ? `<table class="plaint">${spots.slice(0, 10).map(x => `<tr><td><b>${esc(x.fm)}</b> on ${DAYNAME[x.w]}s</td><td class="num">${f1(x.pct)} missed</td><td class="cellmeta">usually ${f1(x.avg)}${tutorKnown(x.fm)?' · '+esc(tutorName(x.fm)):''}</td></tr>`).join('')}</table>` : '<p class="cellmeta">Nothing stands out.</p>'}</div>`;
+  // 4. weekly trend, all / DA / not DA
+  const weeks = []; dates.forEach((dt, i) => { const ws = weekStart(dt); let w = weeks[weeks.length-1]; if(!w || w.ws!==ws){ w = {ws, idx:[]}; weeks.push(w); } w.idx.push(i); });
+  const allRec = scope.map(s => ({s, c: d.codes[String(s.id)]||''}));
+  const wkRate = (w, filt) => { let m = 0, n = 0; allRec.forEach(r => { if(!filt(r.s)) return; w.idx.forEach(i => { const ch = r.c[i]; if(ch in DAY_MISS){ m += DAY_MISS[ch]; n++; } }); }); return n ? 100 - m/n*100 : null; };
+  const series = [['All', () => true, '#1f5fbf'], ['DA', s => s.da, '#7a3fb0'], ['Not DA', s => !s.da, '#5d6678']].map(([n, f, col]) => ({n, col, v: weeks.map(w => wkRate(w, f))}));
+  const vals = series.flatMap(x => x.v).filter(v => v!=null), lo = Math.max(0, Math.floor(Math.min(...vals) - 2)), hi = Math.min(100, Math.ceil(Math.max(...vals) + 1));
+  const W = 640, H = 200, pad = 34, X = i => pad + (weeks.length < 2 ? 0 : i*(W - pad - 30)/(weeks.length - 1)), Y = v => H - 24 - (v - lo)/(hi - lo || 1)*(H - 40);
+  const gap = series[1].v.map((v,i) => v!=null && series[2].v[i]!=null ? series[2].v[i] - v : null).filter(v => v!=null);
+  const trendSvg = `<svg viewBox="0 0 ${W} ${H}" class="wkchart" role="img" aria-label="Weekly attendance">
+    ${[lo, (lo+hi)/2, hi].map(v => `<line x1="${pad}" x2="${W-10}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e5e7eb"/><text x="${pad-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="#5d6678">${Math.round(v)}%</text>`).join('')}
+    ${weeks.map((w,i) => i % Math.ceil(weeks.length/8) === 0 ? `<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="#5d6678">${nice(w.ws).replace(/^\w+ /,'')}</text>` : '').join('')}
+    ${series.map(s => `<polyline fill="none" stroke="${s.col}" stroke-width="${s.n==='All'?3:2}" ${s.n==='Not DA'?'stroke-dasharray="4 3"':''} points="${s.v.map((v,i) => v==null ? '' : X(i)+','+Y(v)).filter(Boolean).join(' ')}"/>`).join('')}
+  </svg>`;
+  const trend = `<div class="panel"><h2>Week by week</h2><p class="hint">Attendance each week. ${gap.length ? `The DA gap is ${gap[gap.length-1].toFixed(1)} points this week${gap.length > 1 ? ' ('+(gap[gap.length-1] < gap[0] ? 'narrower' : gap[gap.length-1] > gap[0] ? 'wider' : 'the same')+' than '+nice(weeks[0].ws)+')' : ''}.` : ''}</p>
+    <div class="chartkey">${series.map(s => `<span><i style="background:${s.col}"></i>${s.n}</span>`).join('')}</div>${trendSvg}</div>`;
+  // 5. what follows a check-in, a reward, a return
+  const pats = scope.map(s => ({s, p: patternsOf(s)})).filter(x => x.p.enough);
+  const agg = key => { const xs = pats.map(x => x.p.eff[key]).filter(Boolean); if(!xs.length) return null; const n = xs.reduce((a,x) => a + x.n, 0); return {b: xs.reduce((a,x) => a + x.b*x.n, 0)/n, a: xs.reduce((a,x) => a + x.a*x.n, 0)/n, n, students: xs.length}; };
+  const ci = agg('checkin'), rw = agg('reward'), rets = pats.reduce((a,x) => a + (x.p.eff.returns||{}).returns||0, 0), reo = pats.reduce((a,x) => a + ((x.p.eff.returns||{}).reoff||0), 0);
+  const effRow = (label, e, days) => e ? `<tr><td>${label}</td><td class="num">${Math.round(e.b)}% <span class="cellmeta">before</span></td><td class="num"><b>${Math.round(e.a)}%</b> <span class="cellmeta">after</span></td><td><span class="arrow ${e.a - e.b >= 2 ? 'up' : e.a - e.b <= -2 ? 'down' : 'flat'}">${e.a - e.b >= 2 ? '↑' : e.a - e.b <= -2 ? '↓' : '→'}</span></td><td class="cellmeta">${e.n} times, ${e.students} students, ${days} school days each side</td></tr>` : `<tr><td>${label}</td><td colspan="4" class="cellmeta">Not enough yet</td></tr>`;
+  const effects = `<div class="panel"><h2>What happens next</h2><p class="hint">Attendance just before and just after each event, averaged.</p>
+    <table class="plaint">${effRow('After a check-in or goal', ci, 5)}${effRow('After a reward', rw, 10)}
+    <tr><td>Back after 2+ days off</td><td colspan="3" class="num">${rets ? `<b>${Math.round(reo/rets*100)}%</b> off again within a week` : ''}</td><td class="cellmeta">${rets ? rets+' returns' : 'Not enough yet'}</td></tr></table></div>`;
+  // 6. students by pattern
+  const fam = {}; pats.forEach(x => x.p.tags.forEach(tg => { const k = PAT_FAMILY(tg); (fam[k] ||= []).push({s:x.s, tg}); }));
+  const famKeys = Object.keys(fam).sort((a,b) => fam[b].length - fam[a].length);
+  if(ptPick && !fam[ptPick]) ptPick = '';
+  const pick = ptPick || famKeys[0];
+  const list = (fam[pick]||[]).sort((a,b) => info(a.s).p - info(b.s).p);
+  const people = `<div class="panel"><h2>Students by pattern</h2><p class="hint">Tap a pattern, then a student to open their panel and calendar.</p>
+    <div class="chips">${famKeys.map(k => `<button class="chip${k===pick?' on':''}" data-ptk="${esc(k)}">${esc(k)} <b>${fam[k].length}</b></button>`).join('')}</div>
+    ${list.length ? `<div class="scroll" style="max-height:420px;margin-top:10px"><table class="plaint ptlist"><thead><tr><th>Student</th><th>Year</th><th>Form</th><th>Attendance</th><th>Pattern</th></tr></thead><tbody>${list.map(x => `<tr data-id="${esc(x.s.id)}"><td><b>${esc(x.s.name)}</b></td><td>${esc(x.s.year||'')}</td><td>${esc(x.s.tutor)}</td><td class="num">${fmtPct(info(x.s).p)} ${trendTag(info(x.s))}</td><td>${esc(x.tg.text)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="cellmeta">No patterns stand out yet.</p>'}</div>`;
+  $('ptBody').innerHTML = people + `<div class="twocol">${heat}${trend}</div><div class="twocol">${worst}${hot}</div>` + effects;
+}
+$('ptBody').onclick = e => { const k = e.target.closest('[data-ptk]'); if(k){ ptPick = k.dataset.ptk; renderPatternsTab(); return; } const r = e.target.closest('tr[data-id]'); if(r) openStudent(r.dataset.id); };
+
 /* ---------- old data warning ---------- */
 function renderStale(){
   const el = $('staleBar'); if(!el) return;
@@ -1887,15 +2173,15 @@ function renderStale(){
 /* ---------- VP export ---------- */
 const plain = h => String(h).replace(/<[^>]*>/g,'').trim();
 function exportRows(){
-  return [['ID','Student','Year','Form','DA','Attendance %','Last 2 weeks %','Last 2 weeks days present','Last 2 weeks days possible','Next milestone','Days needed','Status','Overdue (school days)','Groups','Last seen','Seen by','U codes since '+uFromDate()]]
-    .concat(vpRows.map(({s,f}) => [s.id, s.name, s.year||'', s.tutor||'', s.da?'Y':'N', f.p==null?'':Math.round(f.p*10)/10, f.recent?Math.round(f.recent.pct*10)/10:'', f.recent?f.recent.a:'', f.recent?f.recent.p:'',
+  return [['ID','Student','Year','Form','DA','Attendance %','Trend','Last 2 weeks %','Last 2 weeks days present','Last 2 weeks days possible','Next milestone','Days needed','Status','Overdue (school days)','Groups','Last seen','Seen by','U codes since '+uFromDate()]]
+    .concat(vpRows.map(({s,f}) => [s.id, s.name, s.year||'', s.tutor||'', s.da?'Y':'N', f.p==null?'':Math.round(f.p*10)/10, f.trend?ARROW_WORD[f.trend.dir]:'', f.recent?Math.round(f.recent.pct*10)/10:'', f.recent?f.recent.a:'', f.recent?f.recent.p:'',
       f.target==null?'':f.target+'%', f.rewardDue?'Reward due':(f.reachable&&f.need!=null?f.need:''), plain(vpStatus(f)[0]), f.overdue==null?'':f.overdue, f.groups.map(g=>g.name).join(', '), f.last?f.last.date:'', f.last?(f.last.staff||''):'', uInfo(s) ? uInfo(s).now : '']));
 }
 function exportName(){ const g = $('fGroup').value, gn = g==='da'?'DA':g==='any'?'in a group':g?(groupById(g)||{}).name:''; return ['Attendance', gn, $('fYear').value, $('fTutor').value, TODAY].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]/g,'-'); }
 async function exportXLSX(){
   try {
     const X = await loadXLSX(), aoa = exportRows(), ws = X.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [8,24,9,9,5,12,14,14,14,14,12,16,12,30,12,18,14].map(w=>({wch:w}));
+    ws['!cols'] = [8,24,9,9,5,12,14,14,14,14,14,12,16,12,30,12,18,14].map(w=>({wch:w}));
     ws['!autofilter'] = {ref: X.utils.encode_range({s:{r:0,c:0}, e:{r:aoa.length-1, c:aoa[0].length-1}})};
     const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Students');
     X.writeFile(wb, exportName()+'.xlsx');
@@ -2105,6 +2391,7 @@ function renderDetail(){
         if(isManualGroup(g)) return vpLike(user.role) ? `<button class="gchip${inG?' on':''}" data-grp="${esc(g.id)}">${inG?'★ ':'☆ '}${esc(g.name)}${mm&&mm.start!=null?' <small>since '+nice(mm.date)+', '+fmtPct(mm.start)+' → '+fmtPct(f.p)+'</small>':''}</button>` : (inG ? `<span class="gchip on">★ ${esc(g.name)}</span>` : '');
         return inG ? `<span class="gchip auto">${esc(g.name)} <small>automatic</small></span>` : '';
       }).join('')}</div></div>` : ''}
+    ${patternsBoxHTML(s)}
     <details class="plain"><summary>Milestones and days</summary>
     <div class="ladder">${ladder}</div>
     <div class="minirow"><span>90%: <b>${n90}</b></span><span>Best by July: <b>${fmtPct(f.best)}</b></span>${f.streak.days>=1?`<span>In every day: <b>${String(f.streak.days).replace('.5','½')}${f.streak.capped?'+':''} days</b></span>`:''}</div>
@@ -2186,13 +2473,13 @@ function renderMonitor(){
   const withG = all.filter(x=>x.f.activeGoal || x.f.rewarded.size).map(x=>x.f.change).filter(v=>v!=null);
   const notMet = all.filter(x=>x.f.list && !x.f.ever).map(x=>x.f.change).filter(v=>v!=null);
   const a1 = avg(withG), a2 = avg(notMet);
-  const improved = all.filter(x=>x.f.list && x.f.change>0.05).length, declined = all.filter(x=>x.f.list && x.f.change<-0.05).length;
+  const improved = all.filter(x=>x.f.list && x.f.trend && x.f.trend.dir==='up').length, declined = all.filter(x=>x.f.list && x.f.trend && x.f.trend.dir==='down').length;
   $('mImpact').innerHTML = `<div class="stats">
     <div class="stat"><div class="v">${a1==null?'–':(a1>=0?'+':'')+a1.toFixed(1)}</div><div class="k">avg points change, goal set (${withG.length})</div></div>
     <div class="stat"><div class="v">${a2==null?'–':(a2>=0?'+':'')+a2.toFixed(1)}</div><div class="k">avg points change, not met (${notMet.length})</div></div>
-    <div class="stat"><div class="v" style="color:var(--ok)">${improved}</div><div class="k">improved since last upload</div></div>
-    <div class="stat"><div class="v" style="color:var(--bad)">${declined}</div><div class="k">dropped since last upload</div></div></div>
-    <p class="hint" style="margin-top:10px">${prevUpload()? 'Compared with the upload on '+niceY(prevUpload().date)+'.' : 'Upload a second set of data to see change.'} ${reached90? reached90+' students who have been met are now at 90% or above.' : ''}</p>`;
+    <div class="stat"><div class="v" style="color:var(--ok)">${improved}</div><div class="k" title="Last 2 weeks better than the 2 weeks before by at least a day">↑ improving</div></div>
+    <div class="stat"><div class="v" style="color:var(--bad)">${declined}</div><div class="k" title="Last 2 weeks worse than the 2 weeks before by at least a day">↓ getting worse</div></div></div>
+    <p class="hint" style="margin-top:10px">${prevUpload()? 'Improving and getting worse compare each student\'s last 2 weeks with the 2 weeks before.' : 'Upload a second set of data to see change.'} ${reached90? reached90+' students who have been met are now at 90% or above.' : ''}</p>`;
 
   const since = schoolDaysBack(TODAY, 10).pop();
   const ids = new Set(students().map(s=>s.id));
@@ -2663,7 +2950,7 @@ function renderAll(){
     : '<b>'+esc(user.name)+'</b>'+(user.role==='tutor'?' · '+esc(user.tutor): isPastoral(user.role)?' · '+esc(user.year):'');
   renderViewSwitcher();
   $('signOut').style.display = API ? 'none' : '';
-  const allowed = user.role==='am' ? ['lists','ucodes','tutors','monitor','settings'] : user.role==='vp' ? ['lists','tutors','monitor','settings'] : user.role==='ll' ? ['lists','tutors','monitor'] : isPastoral(user.role) ? ['lists','monitor'] : ['tutor'];
+  const allowed = user.role==='am' ? ['lists','ucodes','patterns','tutors','monitor','settings'] : user.role==='vp' ? ['lists','patterns','tutors','monitor','settings'] : user.role==='ll' ? ['lists','patterns','tutors','monitor'] : user.role==='ll' ? ['lists','tutors','monitor'] : isPastoral(user.role) ? ['lists','monitor'] : ['tutor'];
   document.querySelectorAll('#nav button').forEach(b => b.style.display = allowed.includes(b.dataset.s) ? '' : 'none');
   $('nav').classList.toggle('single', allowed.length===1);
   const curSec = document.querySelector('main section.on');
@@ -2676,6 +2963,7 @@ function renderAll(){
   if($('s-monitor').classList.contains('on')) renderMonitor();
   if($('s-tutors').classList.contains('on')) renderTutorsTab();
   if($('s-ucodes').classList.contains('on')) renderUTab();
+  if($('s-patterns').classList.contains('on')) renderPatternsTab();
   if($('s-settings').classList.contains('on')){ renderSettings(); renderCover(); setupSettingsPanels(); }
 }
 function showSection(id){
@@ -2772,10 +3060,10 @@ let importCfgLoaded = false;
 function impMsg(k, h){ const m = $('importMsg'); m.className = 'msg '+k; m.innerHTML = h; }
 function showImportCfg(c){
   $('impUrl').value = c.url; $('impUser').value = c.user; $('impPass').value = ''; $('impPass').placeholder = c.hasPass ? '•••••••• saved (type to change)' : '';
-  $('impDaily').checked = c.daily;
+  $('impDaily').checked = c.daily; if(c.time) $('impTime').value = c.time;
   const st = $('importState');
   if(c.lastError){ st.className = 'msg bad'; st.textContent = '⚠ The last import failed: '+c.lastError; }
-  else if(c.daily){ st.className = 'msg ok'; st.textContent = '✓ Automatic import is on.'+(c.last ? ' Last: '+c.last+'.' : ''); }
+  else if(c.daily){ st.className = 'msg ok'; st.textContent = '✓ Automatic import is on, every school day at about '+(c.time||'18:00')+'.'+(c.last ? ' Last: '+c.last+'.' : ''); }
   else if(c.url){ st.className = 'msg warn'; st.textContent = 'Automatic import is off. Test the connection, then tick the box below.'+(c.last ? ' Last import: '+c.last+'.' : ''); }
   else { st.className = 'msg info'; st.textContent = 'Not set up yet. Enter the Synergy details below.'; }
 }
@@ -2790,7 +3078,10 @@ $('impTest').onclick = () => {
       ID: <b>${esc(c.id)}</b> · Name: <b>${esc(c.name)}</b> · Year: <b>${esc(c.year)}</b> · Form: <b>${esc(c.form)}</b> · Present: <b>${esc(c.present)}</b> · Possible: <b>${esc(c.possible)}</b> · DA: <b>${esc(c.da)}</b> · U codes: <b>${esc(c.u||'not found')}</b>${r.sessions ? '<br>Figures are sessions, so they\'ll be halved to give days.' : ''}${miss.length ? '<br>Couldn\'t find: '+miss.join(', ')+'.' : ''}`);
   }).catch(e => impMsg('bad','⚠ '+esc(e.message||e)));
 };
-$('impDaily').onchange = e => { const on = e.target.checked; call('setDailyImport', on).then(c => { showImportCfg(c); impMsg('ok', on ? '✓ The app will import from Synergy every school day at about 7am.' : 'Automatic import turned off.'); }).catch(() => { e.target.checked = !on; }); };
+$('impDaily').onchange = e => { const on = e.target.checked, tm = $('impTime').value || '18:00'; call('setDailyImport', on, tm).then(c => { showImportCfg(c); impMsg('ok', on ? '✓ The app will import from Synergy every school day at about '+tm+'.' : 'Automatic import turned off.'); }).catch(() => { e.target.checked = !on; }); };
+$('impTime').onchange = e => { const tm = e.target.value; if(!tm) return; const h = +tm.slice(0,2), mm = +tm.slice(3);
+  const warn = (h*60+mm >= 8*60+50 && h*60+mm < 15*60+30) ? ' ⚠ That is during the school day, so these imports won\'t be used for the day-by-day record.' : '';
+  call('setDailyImport', $('impDaily').checked, tm).then(c => { showImportCfg(c); impMsg(warn ? 'warn' : 'ok', ($('impDaily').checked ? '✓ Daily import moved to about '+tm+'.' : '✓ Time saved: '+tm+'. Tick the box to turn the daily import on.') + warn); }); };
 $('importNow').onclick = () => { impMsg('info','Importing from Synergy…'); call('importNow').then(r => { impMsg('ok','✓ '+esc(r)); importCfgLoaded = false; bootFromServer(); }).catch(e => { impMsg('bad','⚠ '+esc(e.message||e)); loadImportCfg(); }); };
 document.querySelectorAll('input[name=tmode]').forEach(r => r.onchange = () => setSetting('tmode', r.value));
 $('tPct').onchange = e => setSetting('tPct', Math.min(100,Math.max(1,+e.target.value||90)));
@@ -2858,7 +3149,7 @@ function renderTutor(){
     const first = s.name.split(', ').reverse()[0];
     const ch = f.tutorChat, today = ch && ch.date===TODAY, aw = f.tutorAway;
     return `<div class="tcard${ch?' done':aw?' away':''}">
-      <div><div class="nm">${esc(s.name)}</div><div class="cellmeta">${fmtPct(f.p)} now${coverMap().has(String(s.id)) ? ' · '+esc(s.tutor) : ''}${covTag(s)}</div></div>
+      <div><div class="nm">${esc(s.name)}</div><div class="cellmeta">${fmtPct(f.p)} now${f.trend?' '+trendTag(f):''}${coverMap().has(String(s.id)) ? ' · '+esc(s.tutor) : ''}${covTag(s)}${patTags(s, 1)}</div></div>
       <div class="tbtns">
         <button class="tick${ch?' on':''}" data-tid="${esc(s.id)}"><span class="dot">✓</span>${ch ? (today?'Spoke today':'Spoke '+nice(ch.date)) : 'Spoke to them'}</button>
         ${ch ? '' : `<button class="awaybtn${aw?' on':''}" data-aid="${esc(s.id)}">${aw ? '✓ Not in this week' : 'Not in this week'}</button>`}
