@@ -393,6 +393,9 @@ body.training header{box-shadow:inset 0 -4px 0 #f2c230}
 .card.done{opacity:.62;background:#f7f8fa}
 .donebadge{font-size:12px;font-weight:700;color:var(--ok);background:var(--ok-soft);border-radius:999px;padding:2px 10px;align-self:center;white-space:nowrap}
 .donebadge.notin{color:var(--muted);background:#eef0f3}
+.donebadge.undo{cursor:pointer;display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;padding:4px 6px 4px 10px;min-height:28px}
+.donebadge.undo .ux{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.08);font-size:10px;font-weight:700}
+.donebadge.undo:hover{border-color:currentColor}
 .donesec{margin-top:14px;grid-column:1/-1}
 .donesec>summary{cursor:pointer;font-weight:700;color:var(--ok);padding:6px 0;list-style:none}
 .donesec>summary::-webkit-details-marker{display:none}
@@ -1997,7 +2000,7 @@ let doneOpen = false;
 function cardHTML({s,f,w}, done){
   if(w===undefined) w = whereNow(s);
   const gs = user.role!=='tutor' ? f.groups : [];
-  const side = done ? `<span class="donebadge${f.doneHow==='notin'?' notin':''}">${DONE_LABEL[f.doneHow]||'✓ Done'}</span>`
+  const side = done ? `<span class="donebadge undo${f.doneHow==='notin'?' notin':''}" data-undo="${esc(s.id)}" data-kind="${f.doneHow}" role="button" title="Tap to undo">${DONE_LABEL[f.doneHow]||'✓ Done'}<span class="ux">✕</span></span>`
     : `<span class="cardside">${curList==='check'?statusShort(f):''}${f.outstanding?`<span class="notinbtn" data-notin="${esc(s.id)}" role="button" title="Not in school today: they come back tomorrow">Not in</span>`:''}</span>`;
   return `<button class="card${String(s.id)===String(selId)?' sel':''}${gs.length?' ingroup':''}${done?' done':''}" data-id="${esc(s.id)}"${gs.length?` style="border-left-color:${groupCol(gs[0])[0]}"`:''}>
       ${gs.length ? `<div class="gband">${gs.map(gPill).join('')}</div>` : ''}<div class="nm">${esc(s.name)}</div><div class="pct">${fmtPct(f.p)}${f.trend?' '+trendTag(f):''}</div>
@@ -2005,6 +2008,20 @@ function cardHTML({s,f,w}, done){
       <div class="goal">${goalShort(f)}${f.byDate&&!f.rewardDue?' <span class="cellmeta">· by '+nice(f.byDate)+'</span>':''}${curList==='check'&&f.ciMax&&!done?' '+dots(f.ciDone, f.ciMax):''}</div>
       ${hasTimetable() && !done ? `<div class="where">${PIN}<span>${w ? (w.now ? placeHTML(w)+' <span class="cellmeta">now</span>' : '<span class="cellmeta">Next '+DAYNAME[w.day].slice(0,3)+' '+w.per+':</span> '+placeHTML(w)) : 'No timetable'}</span><span class="loc">${w?locLabel(w.room):''}</span></div>` : ''}
     </button>`;
+}
+// tap the tick on a "done today" card to take it back off
+const UNDO_WORD = {checkin:'Check-in', goal:'Goal', reward:'Reward', notin:'Not in', ucheck:'U-code check-in', unotin:'Not in'};
+function undoToday(id, kind){
+  const s = curUpload().rows[id]; if(!s) return;
+  const todays = logsFor(id).filter(l => l.date===TODAY && l.type===kind);
+  const mine = todays.filter(l => l.staff===user.name), pick = (mine.length ? mine : vpLike(user.role) ? todays : []).slice(-1)[0];
+  const first = s.name.split(', ').reverse().join(' ');
+  if(!pick){ const by = todays.length ? todays[todays.length-1].staff : 'a colleague'; lastAction = null; toast(`${UNDO_WORD[kind]||'That'} was done by ${by}, so only they can undo it.`); $('undoBtn').style.display='none'; return; }
+  removeLog(pick);
+  lastAction = {readd: Object.assign({}, pick, {id: undefined, t: Date.now()})};
+  const still = logsFor(id).some(l => l.date===TODAY && l.type===kind);
+  toast(`${UNDO_WORD[kind]||'Entry'} removed for ${first}` + (still ? ' (a colleague\'s is still there)' : ''));
+  renderAll();
 }
 function markNotIn(id, type){
   const s = curUpload().rows[id]; if(!s) return;
@@ -2145,7 +2162,7 @@ $('bulkBar').onclick = e => {
 /* ---------- U codes tab ---------- */
 function uCardHTML({s, u}, done){
   const w = whereNow(s);
-  const when = done ? `<span class="donebadge${u.doneToday.type==='unotin'?' notin':''}">${u.doneToday.type==='unotin'?'Not in today':'✓ Checked in'}</span>`
+  const when = done ? `<span class="donebadge undo${u.doneToday.type==='unotin'?' notin':''}" data-undo="${esc(s.id)}" data-kind="${u.doneToday.type}" role="button" title="Tap to undo">${u.doneToday.type==='unotin'?'Not in today':'✓ Checked in'}<span class="ux">✕</span></span>`
     : u.outstanding ? `<span class="cardside"><span class="st ${u.overdue?'bad':'warn'}">${u.overdue ? u.overdue+' day'+(u.overdue===1?'':'s')+' overdue' : 'Due today'}</span><span class="notinbtn" data-unotin="${esc(s.id)}" role="button">Not in</span></span>`
     : `<span class="st">Due ${nice(u.due)}</span>`;
   return `<button class="card${done?' done':''}" data-id="${esc(s.id)}">
@@ -2176,6 +2193,7 @@ function renderUTab(){
 }
 ['uQ','uYear','uShow'].forEach(id => $(id).addEventListener('input', renderUTab));
 $('uCards').onclick = e => {
+  const ub = e.target.closest('[data-undo]'); if(ub){ e.preventDefault(); undoToday(ub.dataset.undo, ub.dataset.kind); return; }
   const ni = e.target.closest('[data-unotin]'); if(ni){ e.preventDefault(); markNotIn(ni.dataset.unotin, 'unotin'); return; }
   if(e.target.closest('#uDone > summary')){ setTimeout(() => { uDoneOpen = !!document.querySelector('#uDone[open]'); }, 0); return; }
   const c = e.target.closest('.card'); if(c) openStudent(c.dataset.id);
@@ -2693,11 +2711,12 @@ function hideToast(){ const el=$('toast'); el.classList.remove('on'); el.style.t
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 }
 function toast(msg){
-  $('toastMsg').textContent = msg; $('toast').classList.add('on');
+  $('toastMsg').textContent = msg; $('toast').classList.add('on'); $('undoBtn').style.display = lastAction ? '' : 'none';
   clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 3000);
 }
 $('undoBtn').onclick = () => {
   if(lastAction && lastAction.groupChange){ setTargets(lastAction.ids, !lastAction.on, lastAction.group); lastAction=null; renderAll(); }
+  else if(lastAction && lastAction.readd){ const e = lastAction.readd; delete e.id; addLog(e); lastAction=null; renderAll(); }
   else if(lastAction){ removeLog(lastAction); lastAction=null; renderAll(); }
   $('toast').classList.remove('on');
 };
@@ -3262,6 +3281,7 @@ $('seg').onclick = e => { const b = e.target.closest('button'); if(!b) return; c
 let sortTouched = false; $('fSort').addEventListener('input', () => sortTouched = true);
 $('fBtn').onclick = () => { const b = $('filterBox'); b.hidden = !b.hidden; $('fBtn').classList.toggle('on', !b.hidden); };
 $('cards').onclick = e => { if(Date.now()-swipedAt < 450) return;
+  const ub = e.target.closest('[data-undo]'); if(ub){ e.preventDefault(); undoToday(ub.dataset.undo, ub.dataset.kind); return; }
   const ni = e.target.closest('[data-notin]'); if(ni){ e.preventDefault(); markNotIn(ni.dataset.notin); return; }
   if(e.target.closest('.donesec > summary')){ setTimeout(() => { doneOpen = !!document.querySelector('.donesec[open]'); }, 0); return; }
   if(e.target.id==='moreCards'){ cardLimit += 50; renderLists(); return; } const c = e.target.closest('.card'); if(c) openStudent(c.dataset.id); };
