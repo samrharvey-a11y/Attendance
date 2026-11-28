@@ -503,6 +503,15 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
 #s-patterns .twocol>.panel{margin-bottom:16px;min-width:0}
 @media (max-width:900px){#s-patterns .twocol{grid-template-columns:1fr}}
 
+.ttnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 8px}
+.ttbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:24px;line-height:1;cursor:pointer;color:var(--ink);flex:none}
+.ttbtn:hover{border-color:var(--accent);color:var(--accent)}
+.ttbtn:active{background:var(--accent-soft)}
+.ttday{text-align:center;font-size:15px}
+.ttdots{display:flex;gap:5px;justify-content:center;margin-top:4px}
+.ttdots i{width:7px;height:7px;border-radius:50%;background:#dfe2e8}
+.ttdots i.on{background:var(--accent)}
+
 /* sign-in */
 #login{position:fixed;inset:0;z-index:100;background:var(--bg);overflow:auto;display:none}
 #login.on{display:block}
@@ -1659,6 +1668,22 @@ function patternsBoxHTML(s){
       : items.length ? `<ul class="patlist">${items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="cellmeta">No patterns stand out.</p>'}</div>`;
 }
 
+/* ---------- student timetable, one day at a time with ‹ › buttons ---------- */
+let ttView = null, ttOpen2 = true;
+function ttDayHTML(s, d){
+  const w = whereNow(s), c = clockNow(), isToday = c.day===d, nowPer = isToday && w && w.now ? w.per : null;
+  const rows = PERIODS.map(p => { const l = lessonFor(s, d, p.k); return `<tr class="${p.k===nowPer?'now':''}"><td>${p.k}</td><td>${p.s}</td><td>${esc(l.what)}</td><td>${esc(l.cls||'')}</td><td><b>${esc(l.room)}</b></td></tr>`; }).join('');
+  return `<div class="ttnav"><button class="ttbtn" data-ttd="-1" aria-label="Previous day">‹</button>
+    <div class="ttday"><b>${DAYNAME[d]}</b>${isToday ? ' <span class="cellmeta">today</span>' : ''}<div class="ttdots">${[1,2,3,4,5].map(x => `<i class="${x===d?'on':''}"></i>`).join('')}</div></div>
+    <button class="ttbtn" data-ttd="1" aria-label="Next day">›</button></div><table class="daytt">${rows}</table>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-ttd]'); if(!b || selId==null) return;
+  ttView = ((ttView - 1 + (+b.dataset.ttd) + 5) % 5) + 1;
+  const s = curUpload().rows[selId]; if(s && $('ttDay')) $('ttDay').innerHTML = ttDayHTML(s, ttView);
+});
+document.addEventListener('toggle', e => { if(e.target && e.target.id==='ttBox') ttOpen2 = e.target.open; }, true);
+
 /* ---------- rendering: lists ---------- */
 let curList = 'new', selId = null, cardLimit = 50;
 const $ = id => document.getElementById(id);
@@ -2366,7 +2391,7 @@ const pastedRows = txt => txt.split(/\r?\n/).map(l => l.includes('\t') ? l.split
 /* ---------- detail sheet ---------- */
 let pickGoal = null, showPick = false, pickReward = null;
 function openStudent(id){ // (only the panel is drawn; the list stays as it is)
-  selId = id; pickGoal = null; showPick = false; pickReward = null;
+  selId = id; pickGoal = null; showPick = false; pickReward = null; ttView = null;
   renderDetail();
   $('sheet').classList.add('on'); $('shade').classList.add('on'); $('sheet').setAttribute('aria-hidden','false');
   document.querySelectorAll('.card').forEach(c => c.classList.toggle('sel', c.dataset.id===String(id)));
@@ -2397,7 +2422,7 @@ function renderDetail(){
   const w = whereNow(s), c = clockNow();
   const dayIdx = (w && !w.now && w.day) ? w.day : (c.day>=1&&c.day<=5) ? c.day : 1;
   const nowPer = w && w.now ? w.per : null;
-  const tt = PERIODS.map(p => { const l = lessonFor(s, dayIdx, p.k); return `<tr class="${p.k===nowPer?'now':''}"><td>${p.k}</td><td>${p.s}</td><td>${esc(l.what)}</td><td>${esc(l.cls||'')}</td><td><b>${esc(l.room)}</b></td></tr>`; }).join('');
+  if(ttView==null) ttView = dayIdx;
   const todayLogs = type => f.logs.filter(l => l.type===type && l.date===TODAY);
   const lastOf = type => { const a = f.logs.filter(l=>l.type===type); return a[a.length-1]; };
   const suggested = f.nextM;
@@ -2441,7 +2466,7 @@ function renderDetail(){
     <div class="minirow"><span>90%: <b>${n90}</b></span><span>Best by July: <b>${fmtPct(f.best)}</b></span>${f.streak.days>=1?`<span>In every day: <b>${String(f.streak.days).replace('.5','½')}${f.streak.capped?'+':''} days</b></span>`:''}</div>
     </details>
     <details class="plain"><summary>Add a note</summary><textarea id="note" rows="2" placeholder="Saved with your next tap"></textarea></details>
-    ${hasTimetable() ? `<details class="plain"><summary>${DAYNAME[dayIdx]}'s timetable</summary><table class="daytt">${tt}</table></details>` : ''}
+    ${hasTimetable() ? `<details class="plain" id="ttBox" ${ttOpen2?'open':''}><summary>Timetable</summary><div id="ttDay">${ttDayHTML(s, ttView)}</div></details>` : ''}
     <details class="plain"><summary>History (${f.logs.length})</summary>
     <ul class="hist">${f.logs.slice().reverse().map(l => `<li><span class="d">${nice(l.date)}${logTime(l)?'<br><small>'+logTime(l)+'</small>':''}</span><span>${l.type==='checkin'?'Check-in':l.type==='goal'?'Goal set: '+l.m+'%'+(l.reward?' · agreed reward: '+esc(l.reward):''):l.type==='tutor'?'Tutor spoke to them about '+l.m+'%':l.type==='tutoraway'?'Tutor: not in this week':l.type==='notin'?'Not in today':l.type==='unotin'?'U codes: not in today':l.type==='ucheck'?'U-code check-in'+(l.m!=null?' ('+l.m+' U codes)':''):'<b>Reward given: '+l.m+'%'+(l.reward?' · '+esc(l.reward):'')+'</b>'} · ${esc(l.staff)}${l.note?'<br><span class="cellmeta">'+esc(l.note)+'</span>':''}</span></li>`).join('') || '<li class="cellmeta">Nothing logged yet.</li>'}
       <li><span class="d">${state.firstListed[s.id]?nice(state.firstListed[s.id]):''}</span><span class="cellmeta">First on the list</span></li></ul></details>
