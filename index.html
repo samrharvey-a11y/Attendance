@@ -448,6 +448,18 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
 
 .seenmsg{margin:0 0 10px}
 
+.rtag{font-weight:700;border-radius:6px;padding:1px 6px}
+.rtag.up{color:var(--ok);background:var(--ok-soft)}
+.rtag.down{color:var(--bad);background:var(--bad-soft)}
+#vpTable th[title]{text-decoration:underline dotted var(--muted);text-underline-offset:3px;cursor:help}
+#vpTable th[title].sortable{cursor:pointer}
+
+.colhelp{margin-top:12px;font-size:13.5px}
+.colhelp dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:8px 0 0}
+.colhelp dt{font-weight:700}
+.colhelp dd{margin:0;color:var(--muted)}
+@media (max-width:700px){.colhelp dl{grid-template-columns:1fr}.colhelp dd{margin-bottom:6px}}
+
 /* sign-in */
 #login{position:fixed;inset:0;z-index:100;background:var(--bg);overflow:auto;display:none}
 #login.on{display:block}
@@ -558,6 +570,7 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
       <div class="bulkbar" id="bulkBar"></div>
       <div class="scroll vpscroll"><table id="vpTable" class="vptable"></table></div>
       <div class="row" style="margin-top:10px"><button class="btn morebtn" id="vpMore" style="display:none"></button></div>
+      <details class="plain colhelp"><summary>What do the columns mean?</summary><dl id="vpHelp"></dl></details>
     </div>
   </section>
 
@@ -1340,7 +1353,10 @@ function infoCalc(s){
   const streak = streakDays(s.id);
   const prev = prevUpload() && prevUpload().rows[s.id];
   const change = prev && prev.P>0 && p!=null ? p - prev.A/prev.P*100 : null;
-  return {p, logs, rewarded, activeGoal, nextM, target, need, best, reachable, byDate, rewardDue, last, sinceContact, inScope, first, isNew, list, checkDue, ciDone, ciMax, finished, doneOn, doneHow, outstanding, overdue, gap, notinToday, change, atGoal, offTrack, drop, streak, tg, tStatus, groups, ever, nextNeed, tutorWin, tutorChat, tutorAway,
+  // attendance in the last two weeks on its own (days attended / days possible in that window), so it reads the same all year
+  const dP = prev ? s.P - prev.P : 0, dA = prev ? s.A - prev.A : 0;
+  const recent = prev && dP > 0 ? {pct: Math.max(0, Math.min(100, dA/dP*100)), a: Math.max(0, dA), p: dP, from: prevUpload().date} : null;
+  return {p, logs, rewarded, activeGoal, nextM, target, need, best, reachable, byDate, rewardDue, last, sinceContact, inScope, first, isNew, list, checkDue, ciDone, ciMax, finished, doneOn, doneHow, outstanding, overdue, gap, recent, notinToday, change, atGoal, offTrack, drop, streak, tg, tStatus, groups, ever, nextNeed, tutorWin, tutorChat, tutorAway,
     need90: daysNeeded(s.A,s.P,.9), need95: daysNeeded(s.A,s.P,.95), L};
 }
 
@@ -1592,7 +1608,7 @@ $('viewAs').onchange = e => {
 let vpSort = {k:'pct', dir:1}, vpSel = new Set(), vpLimit = 100, vpRows = [];
 const VP_COLS = [
   ['name','Student', x => x.s.name], ['year','Year', x => yearNum(x.s.year)], ['form','Form', x => x.s.tutor], ['da','DA', x => x.s.da?0:1],
-  ['pct','Attendance', x => x.f.p], ['change','Change', x => x.f.change ?? 0], ['next','Next', x => x.f.target ?? 999],
+  ['pct','Attendance', x => x.f.p], ['recent','Last 2 weeks', x => x.f.recent ? x.f.recent.pct : -1], ['next','Next', x => x.f.target ?? 999],
   ['days','Days', x => x.f.rewardDue ? -1 : x.f.reachable ? x.f.need : 999], ['status','Status', x => vpStatus(x.f)[1]], ['overdue','Overdue', x => x.f.overdue ?? -1],
   ['groups','Groups', x => x.f.groups.map(g=>g.name).join(', ') || '~'], ['last','Last seen', x => x.f.last ? x.f.last.date : '0']];
 function vpStatus(f){
@@ -1603,19 +1619,41 @@ function vpStatus(f){
   if(f.finished) return [`<span class="tag grey">All ${f.ciMax} check-ins done</span>`, 8];
   return ['<span class="cellmeta">Not on list</span>', 9];
 }
+const VP_TIPS = {
+  name:'Student name. Tap a row to open their panel.',
+  year:'Year group.',
+  form:'Form group.',
+  da:'Disadvantaged: marked Y in the PP (or FSM) column of the attendance file.',
+  pct:'Attendance so far this year: days present ÷ days possible.',
+  recent:'Attendance over roughly the last two school weeks on its own: days present ÷ days possible in that window. Green if it is at or above their overall %, red if below. Unlike the year figure, this reads the same in September and June.',
+  next:'The next milestone they are working towards (10% steps up to 90%, then 95%).',
+  days:'School days in a row they need to attend to reach the next milestone.',
+  status:'Where they are on the lists today: New, Check-in due, Declining, Needs goal, Reward due, done today, or not on a list.',
+  overdue:'How many school days late their check-in is. "Today" means it is due today. Blank if nothing is due.',
+  groups:'Groups they are in. Automatic groups fill themselves; manual groups are added by the VP.',
+  last:'The last time a member of the pastoral team checked in, set a goal or gave a reward, and who did it.'};
+function fillVPHelp(){ const el = $('vpHelp'); if(!el || el.dataset.done) return; el.dataset.done = '1';
+  el.innerHTML = VP_COLS.map(([k,l]) => `<dt>${esc(l)}</dt><dd>${esc(VP_TIPS[k]||'')}</dd>`).join(''); }
+const fmtD = n => (Math.round(n*2)/2).toString().replace(/\.0$/,'');
+function recentTag(f){
+  const r = f.recent; if(!r) return '<span class="cellmeta" title="Needs two uploads with new school days between them">–</span>';
+  const up = f.p==null || r.pct >= f.p - 0.05;
+  return `<span class="rtag ${up?'up':'down'}" title="${fmtD(r.a)} of ${fmtD(r.p)} days since ${nice(r.from)}">${Math.round(r.pct)}%</span><span class="cellmeta"> ${fmtD(r.a)}/${fmtD(r.p)}</span>`;
+}
 const overdueTxt = f => f.overdue==null ? '' : f.overdue===0 ? '<span class="tag warn">Today</span>' : `<span class="tag bad">${f.overdue} day${f.overdue===1?'':'s'}</span>`;
 function renderVPTable(rows){
+  fillVPHelp();
   const col = VP_COLS.find(c => c[0]===vpSort.k) || VP_COLS[4];
   rows.sort((a,b) => { const x = col[2](a), y = col[2](b); return (x<y?-1:x>y?1:0)*vpSort.dir || a.s.name.localeCompare(b.s.name); });
   vpRows = rows;
   const ids = new Set(rows.map(x => String(x.s.id)));
   [...vpSel].forEach(id => { if(!curUpload().rows[id]) vpSel.delete(id); });
   const shown = rows.slice(0, vpLimit), allTicked = rows.length && rows.every(x => vpSel.has(String(x.s.id)));
-  $('vpTable').innerHTML = `<thead><tr><th class="ck"><input type="checkbox" id="vpAll" ${allTicked?'checked':''} title="Tick all ${rows.length}"></th>${VP_COLS.map(([k,l]) => `<th data-sort="${k}" class="${['pct','change','days','next','overdue'].includes(k)?'num ':''}sortable">${l}${vpSort.k===k ? (vpSort.dir>0?' ▲':' ▼') : ''}</th>`).join('')}</tr></thead><tbody>` +
+  $('vpTable').innerHTML = `<thead><tr><th class="ck"><input type="checkbox" id="vpAll" ${allTicked?'checked':''} title="Tick all ${rows.length}"></th>${VP_COLS.map(([k,l]) => `<th data-sort="${k}" title="${esc(VP_TIPS[k]||'')}" class="${['pct','recent','days','next','overdue'].includes(k)?'num ':''}sortable">${l}${vpSort.k===k ? (vpSort.dir>0?' ▲':' ▼') : ''}</th>`).join('')}</tr></thead><tbody>` +
     (shown.map(({s,f}) => { const id = String(s.id);
       return `<tr data-id="${esc(id)}" class="${vpSel.has(id)?'sel':''}"><td class="ck"><input type="checkbox" data-ck="${esc(id)}" ${vpSel.has(id)?'checked':''}></td>
         <td><b>${esc(s.name)}</b></td><td>${esc(String(yearNum(s.year)||''))}</td><td>${esc(s.tutor)}</td><td>${s.da?'<span class="datag">DA</span>':''}</td>
-        <td class="num"><b>${fmtPct(f.p)}</b></td><td class="num">${f.change==null?'':changeTag(f.change)}</td>
+        <td class="num"><b>${fmtPct(f.p)}</b></td><td class="num">${recentTag(f)}</td>
         <td class="num">${f.target!=null?f.target+'%':''}</td><td class="num">${f.target==null?'':f.rewardDue?'✓':f.reachable?fmtDays(f.need).replace(' days','').replace(' day',''):'–'}</td>
         <td>${vpStatus(f)[0]}</td><td class="num">${overdueTxt(f)}</td><td>${f.groups.map(gPill).join(' ')}</td><td class="cellmeta">${f.last?nice(f.last.date):''}</td></tr>`; }).join('') || '<tr><td colspan="13" class="cellmeta">No students match.</td></tr>') + '</tbody>';
   $('vpMore').style.display = rows.length > vpLimit ? '' : 'none';
@@ -1849,15 +1887,15 @@ function renderStale(){
 /* ---------- VP export ---------- */
 const plain = h => String(h).replace(/<[^>]*>/g,'').trim();
 function exportRows(){
-  return [['ID','Student','Year','Form','DA','Attendance %','Change (points)','Next milestone','Days needed','Status','Overdue (school days)','Groups','Last seen','Seen by','U codes since '+uFromDate()]]
-    .concat(vpRows.map(({s,f}) => [s.id, s.name, s.year||'', s.tutor||'', s.da?'Y':'N', f.p==null?'':Math.round(f.p*10)/10, f.change==null?'':Math.round(f.change*10)/10,
+  return [['ID','Student','Year','Form','DA','Attendance %','Last 2 weeks %','Last 2 weeks days present','Last 2 weeks days possible','Next milestone','Days needed','Status','Overdue (school days)','Groups','Last seen','Seen by','U codes since '+uFromDate()]]
+    .concat(vpRows.map(({s,f}) => [s.id, s.name, s.year||'', s.tutor||'', s.da?'Y':'N', f.p==null?'':Math.round(f.p*10)/10, f.recent?Math.round(f.recent.pct*10)/10:'', f.recent?f.recent.a:'', f.recent?f.recent.p:'',
       f.target==null?'':f.target+'%', f.rewardDue?'Reward due':(f.reachable&&f.need!=null?f.need:''), plain(vpStatus(f)[0]), f.overdue==null?'':f.overdue, f.groups.map(g=>g.name).join(', '), f.last?f.last.date:'', f.last?(f.last.staff||''):'', uInfo(s) ? uInfo(s).now : '']));
 }
 function exportName(){ const g = $('fGroup').value, gn = g==='da'?'DA':g==='any'?'in a group':g?(groupById(g)||{}).name:''; return ['Attendance', gn, $('fYear').value, $('fTutor').value, TODAY].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]/g,'-'); }
 async function exportXLSX(){
   try {
     const X = await loadXLSX(), aoa = exportRows(), ws = X.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [8,24,9,9,5,12,14,14,12,16,12,30,12,18].map(w=>({wch:w}));
+    ws['!cols'] = [8,24,9,9,5,12,14,14,14,14,12,16,12,30,12,18,14].map(w=>({wch:w}));
     ws['!autofilter'] = {ref: X.utils.encode_range({s:{r:0,c:0}, e:{r:aoa.length-1, c:aoa[0].length-1}})};
     const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Students');
     X.writeFile(wb, exportName()+'.xlsx');
