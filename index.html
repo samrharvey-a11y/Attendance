@@ -364,6 +364,8 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
 .viewing{background:var(--gold);color:#3a2b00;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}
 @media (max-width:700px){#viewAs{max-width:120px}}
 
+.trainbar{background:#fff6d6;color:#6b4e00;border:2px dashed #d9a400;border-radius:8px;padding:10px 14px;margin:0 0 14px;font-size:14px}
+body.training header{box-shadow:inset 0 -4px 0 #f2c230}
 .stale{background:var(--bad-soft);color:var(--bad);border:1px solid #efc2bf;border-radius:8px;padding:10px 14px;margin:0 0 14px;font-size:14px}
 .stale b{font-weight:700}
 .jumpchip{border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:1px 10px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;margin-left:4px}
@@ -590,6 +592,7 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
 </header>
 
 <main>
+  <div class="trainbar" id="trainBar" style="display:none"></div>
   <div class="stale" id="staleBar" style="display:none"></div>
   <!-- STUDENTS -->
   <section id="s-lists" class="on">
@@ -809,6 +812,15 @@ details.plain summary{color:var(--ink);font-size:14px;padding:6px 0}
       <p class="hint">Learning leaders and pastoral leaders see their own year group. Everyone else is a tutor: they're matched to their form from the staff codes below, or pick one if they aren't in the list.</p>
       <div class="scroll"><table class="edit-table" id="staffTable"></table></div>
       <div class="row" style="margin-top:10px"><button class="btn" id="staffAdd">Add a person</button><span class="grow"></span><span class="hint" id="staffMsg" style="margin:0"></span></div>
+    </div>
+    <div class="sethead">Training</div>
+    <div class="panel" id="trainPanel">
+      <h2>Training mode</h2>
+      <p class="hint">Gives every member of staff made-up students in their own form or year, so they can try everything out before using it for real. While it's on, <b>nobody sees real students</b>. Practice ticks are kept separately and never touch real records. The daily import carries on as normal.</p>
+      <label class="check"><input type="checkbox" id="trainOn"> Training mode is on</label>
+      <div class="row"><label class="field">Made-up students per form<input type="number" id="trainN" min="3" max="20" value="8"></label></div>
+      <div class="row" style="margin-top:10px"><button class="btn danger" id="trainClear">Clear practice ticks</button></div>
+      <div class="msg" id="trainMsg"></div>
     </div>
     <div class="sethead">Data and set-up (one-off)</div>
     <div class="panel" id="importPanel" style="display:none">
@@ -1086,13 +1098,14 @@ function whereText(w){
 /* ---------- state ---------- */
 let state;
 const isSchoolDayW = s => { const w = parseISO(s).getDay(); return w>0 && w<6; };
-function seed(){
+function seed(raw, opt){
+  raw = raw || RAW; opt = opt || {};
   const today = TODAY;
   // the made-up data runs to the last school day, with uploads 10 and 20 school days before it
   const dataDay = isSchoolDayW(today) ? today : schoolDaysBack(today, 1)[0], prevDate = schoolDaysBack(dataDay, 10).pop(), olderDate = schoolDaysBack(prevDate, 10).pop();
   const cur = {}, prev = {};
   const rnd = mulberry(42);
-  RAW.forEach(([id,year,tutor,P,A,da]) => {
+  raw.forEach(([id,year,tutor,P,A,da]) => {
     const s = {id, name:fakeName(id), year:year||'', tutor:tutor||'', P:+P, A:+A, da: da==='Y'||da===true||da===1};
     cur[id] = s;
     if(P >= 20){
@@ -1101,10 +1114,10 @@ function seed(){
     } else prev[id] = {...s};
   });
   state = {
-    settings:{tmode:'pct', tPct:90, tDays:10, tNear:5, tutorDays:5, offDrop:1, ciSteps:[3,3,3], uFrom:'', uMin:5, uSteps:[0,5,10], tGoal:90, lastDay:'2027-07-16', closed:exampleClosed(), useManual:false, manualDays:135,
+    settings: opt.settings || {tmode:'pct', tPct:90, tDays:10, tNear:5, tutorDays:5, offDrop:1, ciSteps:[3,3,3], uFrom:'', uMin:5, uSteps:[0,5,10], tGoal:90, lastDay:'2027-07-16', closed:exampleClosed(), useManual:false, manualDays:135,
       rewards:DEFAULT_REWARDS.map(r=>({...r})), groups:DEFAULT_GROUPS.map(g=>({...g})), clock:'live', clockDay:'3', clockTime:'10:15'},
     uploads:[],
-    firstListed:{}, log:[], members:{}, staff:mockStaff()
+    firstListed:{}, log:[], members:{}, staff: opt.staff || mockStaff()
   };
   // daily uploads between the two snapshots, so streaks and off-track work
   const days = []; for(let d=addDays(prevDate,1); d<=dataDay; d=addDays(d,1)){ const w=parseISO(d).getDay(); if(w>0&&w<6) days.push(d); }
@@ -1126,7 +1139,7 @@ function seed(){
   Object.keys(prev).forEach(id => { const p0 = prev[id]; if(p0.P >= 20){ const rt = p0.P ? p0.A/p0.P : 0.9, g = Math.max(0, Math.min(p0.A, 10, Math.round((10*rt + (ro()-0.5)*5)*2)/2)); older[id] = {...p0, P:p0.P-10, A:Math.max(0, Math.min(p0.P-10, p0.A-g)), u: Math.max(0, (p0.u||0) - Math.floor(ro()*3))}; } else older[id] = {...p0}; });
   state.uploads = [{date:olderDate, rows:older}, {date:prevDate, rows:prev}].concat(days.map((d,i) => ({date:d, rows:daily[i]})));
   { // made-up day-by-day record (the live app builds this from each day's import)
-    const dates = []; for(let s = '2026-09-03'; s <= today; s = addDays(s,1)) if(isSchoolDay(s)) dates.push(s);
+    const dates = []; for(let s = opt.start || '2026-09-03'; s <= today; s = addDays(s,1)) if(isSchoolDay(s)) dates.push(s);
     const codes = {}, rd = mulberry(11);
     Object.keys(cur).forEach(id => {
       const c = cur[id], miss = Math.max(0.01, 1 - c.A/c.P), kind = (+id) % 11, chars = [];
@@ -1150,9 +1163,10 @@ function seed(){
     state.days = {dates, codes}; }
   { const back = schoolDaysBack(today, 12);   // made-up U-code check-ins so the U codes tab shows a mix of due, coming up and done
     Object.keys(cur).forEach(id => { const u = cur[id].u; if(u < 5) return; const k = (+id) % 4;
-      if(k===1) state.log.push({sid:+id, type:'ucheck', m:u-1, date:back[3], staff:'Mrs Ashworth'});
-      if(k===2) state.log.push({sid:+id, type:'ucheck', m:u-2, date:back[11], staff:'Mrs Ashworth'}, {sid:+id, type:'ucheck', m:u-1, date:back[6], staff:'Mrs Ashworth'});
-      if(k===3) state.log.push({sid:+id, type:'ucheck', m:u-1, date:back[6], staff:'Mrs Ashworth'}); }); }
+      const am = opt.am || 'Mrs Ashworth';
+      if(k===1) state.log.push({sid:+id, type:'ucheck', m:u-1, date:back[3], staff:am});
+      if(k===2) state.log.push({sid:+id, type:'ucheck', m:u-2, date:back[11], staff:am}, {sid:+id, type:'ucheck', m:u-1, date:back[6], staff:am});
+      if(k===3) state.log.push({sid:+id, type:'ucheck', m:u-1, date:back[6], staff:am}); }); }
   // who's new this upload: pick 9 students
   const ids = Object.keys(cur).map(Number).filter(id => cur[id].P>0);
   const newIds = new Set(ids.filter(id => id%13===4 || id%17===9));
@@ -1198,11 +1212,52 @@ function seed(){
     invalidate(); const f = infoCalc(s);
     if(f.tutorWin && !f.tutorChat) state.log.push({sid:id, type:'tutoraway', m:f.target, date:weekStart(today), staff:tutorName(s.tutor)});
   });
-  seedDemoExtras(cur, ids, sdays);
-  state.log.forEach(l => l.id = l.id || uid());
+  if(opt.training) trainingExtras(cur, ids, sdays); else seedDemoExtras(cur, ids, sdays);
+  state.log.forEach((l, i) => l.id = l.id || (opt.training ? 'g'+i : uid()));
   state.log.sort((a,b)=>a.date<b.date?-1:1);
   invalidate();
   save();
+}
+// training mode: made-up students for real staff to practise on
+function trainingExtras(cur, ids, sdays){
+  // agreed rewards on about half the goals, and a few students who have had all their check-ins
+  state.log.forEach((l, i) => { if(l.type==='goal' && i%2===0){ const opts = rewardsFor(l.m).map(r => r.name); if(opts.length) l.reward = opts[i % opts.length]; } });
+  ids.filter(id => (+id)%19===5).forEach(id => { const g = state.log.find(l => l.sid===id && l.type==='goal'); if(!g) return;
+    ciSteps().forEach((n, k) => state.log.push({sid:id, type:'checkin', date:sdays[Math.min(24, 4 + 4*(ciSteps().length-k))], staff:g.staff})); });
+}
+function trainingRaw(forms, perForm, P){
+  // the same made-up students for everyone, so colleagues see each other's practice ticks
+  const RATES = [0.896, 0.947, 0.80, 0.872, 0.93, 0.76, 0.975, 0.893, 0.84, 0.912, 0.68, 0.955];
+  const out = [];
+  forms.forEach((f, fi) => { const rnd = mulberry(1000 + fi*31);
+    for(let k = 0; k < perForm; k++){
+      const id = TRAIN_BASE + fi*100 + k, rate = Math.min(1, Math.max(0.5, RATES[(fi*5 + k) % RATES.length] + (rnd()-0.5)*0.01));
+      out.push([id, f.year, f.code, P, Math.round(P*rate*2)/2, rnd() < 0.3 ? 'Y' : 'N']);
+    } });
+  return out;
+}
+const TRAIN_BASE = 900000;
+let trainCache = null;
+function bootTraining(b){
+  const tr = b.training, start = tr.start || (TODAY.slice(5) >= '09' ? TODAY.slice(0,4) : String(+TODAY.slice(0,4)-1)) + '-09-03';
+  const key = JSON.stringify([TODAY, tr.perForm, tr.forms, tr.inScope.length, tr.inScope[0], (tr.staff||[]).length, JSON.stringify(b.settings).length]);
+  let base;
+  if(trainCache && trainCache.key===key) base = trainCache.base;   // background refresh: only the practice ticks change
+  else {
+    state = {settings: b.settings};   // the calendar maths needs the real school calendar first
+    let P = 0; for(let d = start; d <= TODAY; d = addDays(d,1)) if(isSchoolDay(d) && d < TODAY) P++;
+    // everyone's made-up students are built from the whole list, so a student has the same history for every colleague
+    seed(trainingRaw(tr.forms, tr.perForm, Math.max(20, P)), {training:true, settings:b.settings, staff:tr.staff || [], start, am:tr.am});
+    const mine = new Set(tr.inScope.map(String));
+    state.uploads.forEach(u => Object.keys(u.rows).forEach(id => { if(!mine.has(String(id))) delete u.rows[id]; }));
+    base = {uploads:state.uploads, days:state.days, firstListed:state.firstListed, members:state.members, log:state.log.filter(l => mine.has(String(l.sid)))};
+    trainCache = {key, base};
+  }
+  state = {settings:b.settings, uploads:base.uploads, days:base.days, firstListed:base.firstListed, members:base.members,
+    log: base.log.concat(b.log || []), staff:b.staff || [], people:b.people||[], cover:{}, tutors:b.tutors||{},
+    lastImport:b.lastImport||'', importError:b.importError||'', staffCodesCount: b.staffCodes ? b.staffCodes.count : 0, training:true};
+  if($('trainN')) $('trainN').value = tr.perForm;
+  invalidate();
 }
 // extra made-up activity so every part of the showcase has something in it
 function seedDemoExtras(cur, ids, sdays){
@@ -1363,6 +1418,15 @@ function bootFromServer(silent){
     if(b.error){ $('loading').classList.add('on'); $('loadingMsg').textContent = b.error; return; }
     // rebuild each day's rows from today's student details plus the compact history
     if(b.logPacked) b.log = unpackLog(b.logPacked);
+    if(b.training){
+      user = b.user; viewOptions = b.viewOptions || null; bootTraining(b);
+      outbox.filter(x => x.fn==='addLog').forEach(x => { if(!state.log.some(l => l.id===x.args[0].id)) state.log.push(x.args[0]); });
+      normaliseState(); setTimeout(flushOutbox, 2000); TT = null; TT_META = null;
+      if(user.role==='tutor' && !(user.forms||[]).length && !user.viewing && (b.forms||[]).length){ $('loading').classList.remove('on'); showFormPicker(b.forms||[]); return; }
+      $('firstUp').style.display = 'none';
+      if(vpLike(user.role) && !bootedOnce){ curList = 'all'; document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x.dataset.l==='all')); }
+      bootedOnce = true; renderAll(); return;
+    }
     if(b.snapsPacked) b.snaps = unpackSnaps(b.snapsPacked);
     const info0 = {}; (b.current||[]).forEach(s => info0[s.id] = s);
     const uploads = (b.snaps||[]).map(sn => { const rows = {}; Object.keys(sn.d).forEach(id => { const c = info0[id]; if(c) rows[id] = {...c, P:sn.d[id][0], A:sn.d[id][1], u: sn.d[id].length > 2 ? sn.d[id][2] : null}; }); return {date:sn.date, rows}; });
@@ -2351,8 +2415,16 @@ $('nyGo').onclick = () => {
 };
 
 /* ---------- old data warning ---------- */
+function renderTraining(){
+  const on = !!(state && state.training), el = $('trainBar'); document.body.classList.toggle('training', on);
+  if(!el) return; el.style.display = on ? '' : 'none';
+  if(on) el.innerHTML = `<b>Training mode.</b> Every student here is made up, so practise freely: nothing you do touches real records.` + (user && vpLike(user.role) ? ' Turn it off in Settings, under Training.' : '');
+  const cb = $('trainOn'); if(cb && document.activeElement!==cb) cb.checked = on;
+}
 function renderStale(){
+  renderTraining();
   const el = $('staleBar'); if(!el) return;
+  if(state.training){ el.style.display = 'none'; return; }
   const age = state.uploads.length ? schoolDaysBetween(dataDate(), TODAY) : 0;
   if(age < 3){ el.style.display = 'none'; return; }
   el.style.display = '';
@@ -3154,6 +3226,7 @@ function setMsg(k,t){ ['upMsg','fuMsg'].forEach(id => { const m=$(id); if(m){ m.
 
 /* ---------- wiring ---------- */
 function renderAll(){
+  renderTraining();
   if(lightRedraw) lightRedraw = false; else invalidate();
   if(!user){ showLogin(); return; }
   $('meLabel').innerHTML = user.viewing ? '<span class="viewing">Viewing as '+esc(ROLE_NAMES[user.role])+(user.role==='am'?'':' · '+esc(user.role==='tutor'?user.tutor:user.year))+'</span>'
@@ -3278,6 +3351,21 @@ function showImportCfg(c){
   else { st.className = 'msg info'; st.textContent = 'Not set up yet. Enter the Synergy details below.'; }
 }
 function loadImportCfg(){ call('getImportConfig').then(showImportCfg).catch(()=>{}); }
+function trainMsg(c, t){ const m = $('trainMsg'); m.className = 'msg '+c; m.textContent = t; }
+$('trainOn').onchange = () => {
+  const on = $('trainOn').checked, n = Math.max(3, Math.min(20, Math.round(+$('trainN').value || 8)));
+  if(on && !confirm('Everyone will see made-up students instead of real ones until you turn training mode off. Turn it on?')){ $('trainOn').checked = false; return; }
+  if(!on && !confirm('Turn training mode off? Everyone goes back to the real students. Practice ticks are kept until you clear them.')){ $('trainOn').checked = true; return; }
+  if(!API){ state.training = on; save(); renderAll(); trainMsg('ok', on ? '✓ Training mode is on. (In this showcase every student is already made up.)' : '✓ Training mode is off.'); return; }
+  trainMsg('info', 'Saving…');
+  call('setTraining', {on, perForm:n}).then(() => { trainMsg('ok', on ? '✓ Training mode is on. Everyone will see made-up students next time they open or refresh the app.' : '✓ Training mode is off. Everyone is back on the real students.'); bootFromServer(); }).catch(()=>{});
+};
+$('trainN').onchange = () => { if(!API || !state.training) return; call('setTraining', {on:true, perForm:+$('trainN').value}).then(() => { trainMsg('ok','✓ Changed. Reloading…'); bootFromServer(); }).catch(()=>{}); };
+$('trainClear').onclick = () => {
+  if(!confirm('Clear every practice tick, for everyone? Real records are not affected.')) return;
+  if(!API){ trainMsg('ok','✓ Nothing to clear in this showcase.'); return; }
+  call('clearTraining').then(() => { trainMsg('ok','✓ Practice ticks cleared.'); bootFromServer(); }).catch(()=>{});
+};
 $('impSave').onclick = () => { impMsg('info','Saving…'); call('saveImportConfig', {url:$('impUrl').value.trim(), user:$('impUser').value.trim(), pass:$('impPass').value}).then(c => { showImportCfg(c); impMsg('ok','✓ Details saved. Now test the connection.'); }); };
 $('impTest').onclick = () => {
   impMsg('info','Connecting to Synergy…');
