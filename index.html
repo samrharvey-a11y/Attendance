@@ -395,6 +395,28 @@ body.training header{box-shadow:inset 0 -4px 0 #f2c230}
 .card.done{opacity:.62;background:#f7f8fa}
 .donebadge{font-size:12px;font-weight:700;color:var(--ok);background:var(--ok-soft);border-radius:999px;padding:2px 10px;align-self:center;white-space:nowrap}
 .donebadge.notin{color:var(--muted);background:#eef0f3}
+.vptable th .thwrap{display:inline-flex;align-items:center;gap:4px}
+.vptable th .thl{cursor:pointer}
+.xlbtn{border:1px solid var(--line);background:#fff;border-radius:4px;width:20px;height:20px;padding:0;font-size:11px;line-height:1;cursor:pointer;color:var(--muted);flex:none}
+.xlbtn:hover{border-color:#b9c0cc;color:var(--ink)}
+.xlbtn.on{background:var(--accent,#1f5fbf);border-color:var(--accent,#1f5fbf);color:#fff}
+.vptable th.filtered{background:#e9eefb}
+.xlmenu{position:fixed;z-index:300;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px rgba(20,30,50,.18);padding:8px;font-size:13px;display:flex;flex-direction:column;gap:4px}
+.xlhead{font-weight:700;padding:2px 4px 4px}
+.xlsort{border:0;background:none;text-align:left;padding:6px;border-radius:5px;cursor:pointer;font:inherit}
+.xlsort:hover{background:#f0f2f6}
+.xlq{margin:4px 0;width:100%}
+.xlall{display:flex;gap:6px;align-items:center;padding:4px 6px;border-bottom:1px solid var(--line)}
+.xlvals{overflow:auto;padding:2px 0}
+.xlvals label{display:flex;gap:6px;align-items:center;padding:4px 6px;border-radius:4px;cursor:pointer}
+.xlvals label:hover{background:#f6f7f9}
+.xlvals .cnt{margin-left:auto;color:var(--muted);font-size:12px}
+.xlbtns{display:flex;gap:6px;align-items:center;border-top:1px solid var(--line);padding-top:8px;margin-top:2px}
+.xlbtns .spacer{flex:1}
+.vpfiltinfo{margin:0 0 8px;font-size:13.5px}
+.card.back,.tcard.back{box-shadow:0 0 0 2px #f2c230;background:#fffbea}
+.backtag{display:inline-block;font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:#f2c230;color:#4a3500;white-space:nowrap}
+.ltobtn{white-space:nowrap}
 .donebadge.undo{cursor:pointer;display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;padding:4px 6px 4px 10px;min-height:28px}
 .donebadge.undo .ux{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.08);font-size:10px;font-weight:700}
 .donebadge.undo:hover{border-color:currentColor}
@@ -640,9 +662,10 @@ body.training header{box-shadow:inset 0 -4px 0 #f2c230}
     </div>
     <div class="cards" id="cards"></div>
     <div id="vpWrap" style="display:none">
+      <div class="vpfiltinfo" id="vpFiltInfo"></div>
       <div class="bulkbar" id="bulkBar"></div>
       <div class="scroll vpscroll"><table id="vpTable" class="vptable"></table></div>
-      <div class="row" style="margin-top:10px"><button class="btn morebtn" id="vpMore" style="display:none"></button></div>
+      <div class="row" style="margin-top:10px"><button class="btn morebtn" id="vpMore" style="display:none"></button><button class="btn morebtn" id="vpAllRows" style="display:none"></button></div>
       <details class="plain colhelp"><summary>What do the columns mean?</summary><dl id="vpHelp"></dl></details>
     </div>
   </section>
@@ -1396,7 +1419,7 @@ function setTargets(ids, on, group){   // one request for any number of students
 }
 function saveStaff(){ save(); if(API) call('saveStaff', state.staff); }
 // the server packs the log and the history tightly; turn them back into the usual shapes
-const LOG_KINDS = ['checkin','goal','reward','tutor','tutoraway','notin','ucheck','unotin'];
+const LOG_KINDS = ['checkin','goal','reward','tutor','tutoraway','notin','ucheck','unotin','lto','ltoend'];
 function unpackLog(pk){
   const base = parseISO(pk.base);
   return pk.rows.map((r, i) => { const d = new Date(base); d.setDate(d.getDate() + r[0]);
@@ -1607,6 +1630,11 @@ function infoCalc(s){
   const reachable = need!=null && need <= L;
   const byDate = (need!=null && need>0 && reachable) ? nthSchoolDayAfter(dataDate(), Math.ceil(need)) : null;
   const rewardDue = !!(activeGoal && p >= activeGoal.m - 1e-9 && !rewarded.has(activeGoal.m));
+  // long-term off: off everyone's lists until the register shows them in school again
+  const ltoL = logs.filter(l => l.type==='lto' || l.type==='ltoend').sort((a,b) => a.date<b.date?-1:a.date>b.date?1:(a.t||0)-(b.t||0)).pop();
+  let lto = null, back = null;
+  if(ltoL && ltoL.type==='lto'){ const r = ltoReturn(s, ltoL.date); if(r) back = {date:r, since:ltoL.date, by:ltoL.staff}; else lto = ltoL; }
+  const backOpen = !!back && !logs.some(l => l.date >= back.date && ['checkin','goal','reward','tutor','ucheck'].includes(l.type));   // highlighted until someone sees them
   const contacts = logs.filter(l => CONTACT_TYPES.includes(l.type));   // pastoral contacts (not tutor chats, not "not in", not U-code check-ins)
   const last = contacts.length ? contacts[contacts.length-1] : null;
   const sinceContact = last ? schoolDaysBetween(last.date, TODAY >= dataDate() ? TODAY : dataDate()) : null;
@@ -1618,7 +1646,7 @@ function infoCalc(s){
   const inScope = tm==='groups' ? inGroup : tm==='pct' ? (p!=null && p < +state.settings.tPct)
     : tm==='days' ? (s.P>0 && (s.P - s.A) > +state.settings.tDays)
     : (nextNeed!=null && nextNeed>0 && nextNeed <= +state.settings.tNear && nextNeed <= L);
-  const tutorWin = target!=null && need>0 && reachable && need <= +state.settings.tutorDays && !rewardDue;
+  const tutorWin = target!=null && need>0 && reachable && need <= +state.settings.tutorDays && !rewardDue && !(lto && lto.date < TODAY);
   const tutorChat = target!=null ? logs.filter(l=>l.type==='tutor' && l.m===target).pop() || null : null;
   const tutorAway = !tutorChat ? logs.filter(l=>l.type==='tutoraway' && l.date >= weekStart(TODAY)).pop() || null : null;
   const first = state.firstListed[s.id];
@@ -1637,7 +1665,7 @@ function infoCalc(s){
   if(last && !rewardDue && last.date < dataDate()){ const g = uploadOn(last.date).rows[s.id]; if(g && g.P>0){ atGoal = g.A/g.P*100; drop = atGoal - p; offTrack = drop > (+state.settings.offDrop||1) - 1e-9; } }
   const tStatus = !tg ? null : p >= tGoal - 1e-9 ? 'done' : tg.start==null ? 'same' : p > tg.start + 0.05 ? 'up' : p < tg.start - 0.05 ? 'down' : 'same';
   if(list==='check' && finished && !offTrack) list = null;
-  const checkDue = list==='check' && (offTrack || sinceContact==null || sinceContact >= gap);
+  const checkDue = list==='check' && (offTrack || backOpen || sinceContact==null || sinceContact >= gap);
   // ticked off today: what was done, and on which list it counts
   const todays = logs.filter(l => l.date===TODAY);
   const notinToday = todays.find(l => l.type==='notin') || null;
@@ -1647,8 +1675,9 @@ function infoCalc(s){
   if(rwToday){ doneOn = 'reward'; doneHow = 'reward'; }
   else if(firstToday){ doneOn = 'new'; doneHow = firstToday.type; }
   else if(contactToday){ doneOn = 'check'; doneHow = contactToday.type; }
+  else if(lto && lto.date===TODAY && list){ doneOn = list; doneHow = 'lto'; }
   else if(notinToday && list){ doneOn = list; doneHow = 'notin'; }
-  const outstanding = !!list && doneOn!==list && (list!=='check' || checkDue);
+  const outstanding = !!list && !lto && doneOn!==list && (list!=='check' || checkDue);
   const overdue = !outstanding ? null : list==='new' ? (first && first < TODAY ? schoolDaysBetween(first, TODAY) : 0)
     : list==='check' && sinceContact!=null && sinceContact >= gap ? sinceContact - gap : 0;
   const streak = streakDays(s.id);
@@ -1670,11 +1699,31 @@ function infoCalc(s){
     if(older){ const diffDays = (recent.pct - older.pct)/100 * recent.p;   // in days over the fortnight
       trend = {dir: diffDays >= 1 ? 'up' : diffDays <= -1 ? 'down' : 'flat', diffDays, recent, older}; }
   }
-  return {p, logs, rewarded, activeGoal, nextM, target, need, best, reachable, byDate, rewardDue, last, sinceContact, inScope, first, isNew, list, checkDue, ciDone, ciMax, finished, doneOn, doneHow, outstanding, overdue, gap, recent, trend, sinceFirst, proj, notinToday, change, atGoal, offTrack, drop, streak, tg, tStatus, groups, ever, nextNeed, tutorWin, tutorChat, tutorAway,
+  return {lto, back, backOpen, p, logs, rewarded, activeGoal, nextM, target, need, best, reachable, byDate, rewardDue, last, sinceContact, inScope, first, isNew, list, checkDue, ciDone, ciMax, finished, doneOn, doneHow, outstanding, overdue, gap, recent, trend, sinceFirst, proj, notinToday, change, atGoal, offTrack, drop, streak, tg, tStatus, groups, ever, nextNeed, tutorWin, tutorChat, tutorAway,
     need90: daysNeeded(s.A,s.P,.9), need95: daysNeeded(s.A,s.P,.95), L};
 }
 
 const CONTACT_TYPES = ['checkin','goal','reward'];
+// the first upload after they were marked long-term off in which they had attended more (a session or more): they are back
+function ltoReturn(s, date){
+  const k = 'ltor:'+s.id+':'+date; if(MEMO[k] !== undefined) return MEMO[k];
+  const ups = state.uploads, base = (uploadOn(date)||{rows:{}}).rows[s.id];
+  let r = null;
+  if(base) for(const u of ups){ if(u.date <= date) continue; const x = u.rows[s.id]; if(x && x.A > base.A + 0.01){ r = u.date; break; } }
+  return MEMO[k] = r;
+}
+function markLTO(id){
+  const s = curUpload().rows[id]; if(!s) return;
+  lastAction = addLog({sid:s.id, type:'lto', date:TODAY, staff:user.name, t:Date.now()});
+  toast(`${s.name.split(', ').reverse().join(' ')}: long-term off until they're back in school`);
+  renderAll();
+}
+function endLTO(id){
+  const s = curUpload().rows[id]; if(!s) return;
+  lastAction = addLog({sid:s.id, type:'ltoend', date:TODAY, staff:user.name, t:Date.now()});
+  toast(`${s.name.split(', ').reverse().join(' ')} is back on the lists.`); renderAll();
+}
+const backTag = f => f.backOpen ? ` <span class="backtag" title="Marked long-term off on ${nice(f.back.since)}${f.back.by?' by '+esc(f.back.by):''}; back in school from ${nice(f.back.date)}">Back after long-term absence</span>` : '';
 const SEEN_TXT = {checkin:'checked in with them', goal:'set a goal', reward:'gave a reward', notin:'marked them not in', ucheck:'did a U-code check-in', unotin:'marked them not in (U codes)'};
 const logTime = l => l.time || (l.t ? new Date(l.t).toTimeString().slice(0,5) : '');
 function seenTodayHTML(f){
@@ -1683,7 +1732,7 @@ function seenTodayHTML(f){
   return `<div class="msg info seenmsg">Already seen today: ${others.map(l => `<b>${esc(l.staff)}</b> ${SEEN_TXT[l.type]}${logTime(l)?' at '+logTime(l):''}`).join('; ')}.</div>`;
 }
 const dots = (done, total, what) => total ? `<span class="dots" title="${esc(what||'Check-in')} ${Math.min(done+1,total)} of ${total}">${Array.from({length:total}, (_,i) => `<i class="${i<done?'on':i===done?'next':''}"></i>`).join('')}</span>` : '';
-const DONE_LABEL = {checkin:'✓ Checked in', goal:'✓ Goal set', reward:'✓ Reward given', notin:'Not in today'};
+const DONE_LABEL = {checkin:'✓ Checked in', goal:'✓ Goal set', reward:'✓ Reward given', notin:'Not in today', lto:'Long-term off'};
 /* ---------- U codes: the attendance manager's list ---------- */
 function uFromDate(){ const st = state.settings; if(st.uFrom) return st.uFrom; const t = parseISO(TODAY); return (t.getMonth() >= 7 ? t.getFullYear() : t.getFullYear()-1) + '-09-01'; }
 function uSteps(){ const a = (state.settings.uSteps||[0]).map(n => Math.max(0, Math.round(+n||0))); return a.length ? a : [0]; }
@@ -1710,7 +1759,7 @@ function uInfo(s){
   if(triggered){
     const from0 = step===0 ? trigDate : logs[logs.length-1].date;
     due = steps[step] ? nthSchoolDayAfter(from0, steps[step]) : from0;
-    outstanding = due <= TODAY && !doneToday;
+    outstanding = due <= TODAY && !doneToday && !info(s).lto;
     if(outstanding) overdue = due < TODAY ? schoolDaysBetween(due, TODAY) : 0;
   }
   return MEMO[k] = {now, total:s.u, base, from, min, steps, N, step, rounds, doneN, triggered, trigDate, due, outstanding, overdue, doneToday, last: logs[logs.length-1]||null};
@@ -1963,6 +2012,14 @@ function renderLists(){
   $('segAll').style.display = isVP ? '' : 'none'; $('c-all').textContent = all.length;
   if(!isVP && curList==='all') curList = 'new';
   $('fSort').style.display = isVP ? 'none' : '';
+  $('fBtn').style.display = isVP ? 'none' : ''; if(isVP) $('filterBox').hidden = true;
+  if(isVP){
+    let r = curList==='all' ? all.slice() : all.filter(x => x.f.list===curList && x.f.outstanding);
+    if(q) r = r.filter(x => (x.s.name+' '+x.s.tutor).toLowerCase().includes(q));
+    if(jumpFilter==='declining') r = r.filter(x => x.f.offTrack);
+    $('cards').style.display = 'none'; $('vpWrap').style.display = '';
+    renderVPTable(r); saveVPView(); return;
+  }
   let rows = curList==='all' ? all.slice() : all.filter(x => x.f.list===curList && (x.f.outstanding || (curList==='check' && fd && x.f.doneOn!=='check')));
   let doneRows = curList==='all' ? [] : all.filter(x => x.f.doneOn===curList);
   if(q) rows = rows.filter(x => (x.s.name+' '+x.s.tutor).toLowerCase().includes(q));
@@ -2007,17 +2064,17 @@ let doneOpen = false;
 function cardHTML({s,f,w}, done){
   if(w===undefined) w = whereNow(s);
   const gs = user.role!=='tutor' ? f.groups : [];
-  const side = done ? `<span class="donebadge undo${f.doneHow==='notin'?' notin':''}" data-undo="${esc(s.id)}" data-kind="${f.doneHow}" role="button" title="Tap to undo">${DONE_LABEL[f.doneHow]||'✓ Done'}<span class="ux">✕</span></span>`
-    : `<span class="cardside">${curList==='check'?statusShort(f):''}${f.outstanding?`<span class="notinbtn" data-notin="${esc(s.id)}" role="button" title="Not in school today: they come back tomorrow">Not in</span>`:''}</span>`;
-  return `<button class="card${String(s.id)===String(selId)?' sel':''}${gs.length?' ingroup':''}${done?' done':''}" data-id="${esc(s.id)}"${gs.length?` style="border-left-color:${groupCol(gs[0])[0]}"`:''}>
+  const side = done ? `<span class="donebadge undo${f.doneHow==='notin'||f.doneHow==='lto'?' notin':''}" data-undo="${esc(s.id)}" data-kind="${f.doneHow}" role="button" title="Tap to undo">${DONE_LABEL[f.doneHow]||'✓ Done'}<span class="ux">✕</span></span>`
+    : `<span class="cardside">${curList==='check'?statusShort(f):''}${f.outstanding?`<span class="notinbtn" data-notin="${esc(s.id)}" role="button" title="Not in school today: they come back tomorrow">Not in</span><span class="notinbtn ltobtn" data-lto="${esc(s.id)}" role="button" title="Off for a long time (illness, for example): off everyone's lists until the register shows them back in school">Long-term off</span>`:''}</span>`;
+  return `<button class="card${String(s.id)===String(selId)?' sel':''}${gs.length?' ingroup':''}${done?' done':''}${f.backOpen&&!done?' back':''}" data-id="${esc(s.id)}"${gs.length?` style="border-left-color:${groupCol(gs[0])[0]}"`:''}>
       ${gs.length ? `<div class="gband">${gs.map(gPill).join('')}</div>` : ''}<div class="nm">${esc(s.name)}</div><div class="pct">${fmtPct(f.p)}${f.trend?' '+trendTag(f):''}</div>
-      <div class="meta">${esc(s.year||'No year')} · ${esc(s.tutor)}${s.da?' <span class="datag">DA</span>':''} ${streakTxt(f)}${covTag(s)}${f.proj && f.proj.risk ? ' <span class="risktag" title="Above 90% now, but on course to finish around '+Math.round(f.proj.pct)+'% if they carry on like the last 2 weeks">⚠ Heading below 90%</span>' : ''}${patTags(s)}</div>${side}
+      <div class="meta">${esc(s.year||'No year')} · ${esc(s.tutor)}${s.da?' <span class="datag">DA</span>':''} ${streakTxt(f)}${covTag(s)}${backTag(f)}${f.proj && f.proj.risk ? ' <span class="risktag" title="Above 90% now, but on course to finish around '+Math.round(f.proj.pct)+'% if they carry on like the last 2 weeks">⚠ Heading below 90%</span>' : ''}${patTags(s)}</div>${side}
       <div class="goal">${goalShort(f)}${f.byDate&&!f.rewardDue?' <span class="cellmeta">· by '+nice(f.byDate)+'</span>':''}${curList==='check'&&f.ciMax&&!done?' '+dots(f.ciDone, f.ciMax):''}</div>
       ${hasTimetable() && !done ? `<div class="where">${PIN}<span>${w ? (w.now ? placeHTML(w)+' <span class="cellmeta">now</span>' : '<span class="cellmeta">Next '+DAYNAME[w.day].slice(0,3)+' '+w.per+':</span> '+placeHTML(w)) : 'No timetable'}</span><span class="loc">${w?locLabel(w.room):''}</span></div>` : ''}
     </button>`;
 }
 // tap the tick on a "done today" card to take it back off
-const UNDO_WORD = {checkin:'Check-in', goal:'Goal', reward:'Reward', notin:'Not in', ucheck:'U-code check-in', unotin:'Not in'};
+const UNDO_WORD = {checkin:'Check-in', goal:'Goal', reward:'Reward', notin:'Not in', ucheck:'U-code check-in', unotin:'Not in', lto:'Long-term off'};
 function undoToday(id, kind){
   const s = curUpload().rows[id]; if(!s) return;
   const todays = logsFor(id).filter(l => l.date===TODAY && l.type===kind && (!state.training || l.practice));
@@ -2080,7 +2137,28 @@ const VP_COLS = [
   ['pct','Attendance', x => x.f.p], ['trend','Trend', x => x.f.trend ? x.f.trend.diffDays : -999], ['since','Since 1st check-in', x => x.f.sinceFirst ? x.f.sinceFirst.diff : -999], ['proj','On course for', x => x.f.proj ? x.f.proj.pct : 999], ['next','Next', x => x.f.target ?? 999],
   ['days','Days', x => x.f.rewardDue ? -1 : x.f.reachable ? x.f.need : 999], ['status','Status', x => vpStatus(x.f)[1]], ['overdue','Overdue', x => x.f.overdue ?? -1],
   ['groups','Groups', x => x.f.groups.map(g=>g.name).join(', ') || '~'], ['last','Last seen', x => x.f.last ? x.f.last.date : '0']];
+// Excel-style column filters: what each row shows in the filter list for each column
+const BAND = v => v==null ? 'No data' : v < 50 ? 'Below 50%' : v < 70 ? '50% to 70%' : v < 80 ? '70% to 80%' : v < 90 ? '80% to 90%' : v < 95 ? '90% to 95%' : '95% and above';
+const BANDS = ['Below 50%','50% to 70%','70% to 80%','80% to 90%','90% to 95%','95% and above','No data'];
+const VP_FV = {
+  name: x => x.s.name, year: x => x.s.year || 'No year', form: x => x.s.tutor || '–', da: x => x.s.da ? 'DA' : 'Not DA',
+  pct: x => BAND(x.f.p), trend: x => x.f.trend ? ARROW_WORD[x.f.trend.dir] : 'No data', since: x => x.f.sinceFirst ? ARROW_WORD[x.f.sinceFirst.dir] : 'No check-in yet',
+  proj: x => x.f.proj ? BAND(x.f.proj.pct) : 'No data', next: x => x.f.target!=null ? x.f.target+'%' : 'None',
+  days: x => x.f.target==null ? 'None' : x.f.rewardDue ? 'Reached' : !x.f.reachable ? 'Not this year' : x.f.need <= 5 ? '5 or fewer' : x.f.need <= 10 ? '6 to 10' : x.f.need <= 20 ? '11 to 20' : x.f.need <= 40 ? '21 to 40' : 'More than 40',
+  status: x => vpStatus(x.f)[0].replace(/<[^>]+>/g, '').trim(),
+  overdue: x => x.f.overdue==null ? 'Not due' : x.f.overdue===0 ? 'Due today' : x.f.overdue <= 2 ? '1 to 2 days late' : x.f.overdue <= 5 ? '3 to 5 days late' : '6 or more days late',
+  groups: x => x.f.groups.length ? x.f.groups.map(g => g.name) : ['No group'],
+  last: x => { const l = x.f.last; if(!l) return 'Never'; if(l.date===TODAY) return 'Today'; if(l.date >= weekStart(TODAY)) return 'This week'; return schoolDaysBetween(l.date, TODAY) <= 10 ? 'Last 2 weeks' : 'Earlier'; }};
+const VP_FORDER = {pct:BANDS, proj:BANDS, trend:['Improving','About the same','Getting worse','No data'], since:['Improving','About the same','Getting worse','No check-in yet'],
+  days:['Reached','5 or fewer','6 to 10','11 to 20','21 to 40','More than 40','Not this year','None'], overdue:['6 or more days late','3 to 5 days late','1 to 2 days late','Due today','Not due'],
+  last:['Today','This week','Last 2 weeks','Earlier','Never'], da:['DA','Not DA']};
+let vpColF = {};   // column key -> Set of the values left ticked
+const fvList = (k, x) => { const v = VP_FV[k](x); return Array.isArray(v) ? v : [v]; };
+const passCol = (k, x) => { const f = vpColF[k]; return !f || fvList(k, x).some(v => f.has(v)); };
+const passAll = (x, skip) => Object.keys(vpColF).every(k => k===skip || passCol(k, x));
 function vpStatus(f){
+  if(f.lto && f.lto.date < TODAY) return [`<span class="tag grey" title="Since ${nice(f.lto.date)}">Long-term off</span>`, 7];
+  if(f.backOpen && f.list) return ['<span class="backtag">Back</span>', 0];
   if(f.doneOn) return [`<span class="tag ${f.doneHow==='notin'?'grey':'ok'}">${f.doneHow==='notin'?'Not in today':DONE_LABEL[f.doneHow]+' today'}</span>`, 6];
   if(f.list==='reward') return ['<span class="tag ok">Reward due</span>', 1];
   if(f.list==='new') return ['<span class="tag gold">New</span>', 2];
@@ -2115,23 +2193,28 @@ function recentTag(f){
   return `<span class="rtag ${up?'up':'down'}" title="${fmtD(r.a)} of ${fmtD(r.p)} days since ${nice(r.from)}">${Math.round(r.pct)}%</span><span class="cellmeta"> ${fmtD(r.a)}/${fmtD(r.p)}</span>`;
 }
 const overdueTxt = f => f.overdue==null ? '' : f.overdue===0 ? '<span class="tag warn">Today</span>' : `<span class="tag bad">${f.overdue} day${f.overdue===1?'':'s'}</span>`;
+let vpBase = [];
 function renderVPTable(rows){
   fillVPHelp();
+  vpBase = rows; rows = rows.filter(x => passAll(x));
   const col = VP_COLS.find(c => c[0]===vpSort.k) || VP_COLS[4];
   rows.sort((a,b) => { const x = col[2](a), y = col[2](b); return (x<y?-1:x>y?1:0)*vpSort.dir || a.s.name.localeCompare(b.s.name); });
   vpRows = rows;
   const ids = new Set(rows.map(x => String(x.s.id)));
   [...vpSel].forEach(id => { if(!curUpload().rows[id]) vpSel.delete(id); });
   const shown = rows.slice(0, vpLimit), allTicked = rows.length && rows.every(x => vpSel.has(String(x.s.id)));
-  $('vpTable').innerHTML = `<thead><tr><th class="ck"><input type="checkbox" id="vpAll" ${allTicked?'checked':''} title="Tick all ${rows.length}"></th>${VP_COLS.map(([k,l]) => `<th data-sort="${k}" title="${esc(VP_TIPS[k]||'')}" class="${['pct','trend','since','proj','days','next','overdue'].includes(k)?'num ':''}sortable">${l}${vpSort.k===k ? (vpSort.dir>0?' ▲':' ▼') : ''}</th>`).join('')}</tr></thead><tbody>` +
+  $('vpTable').innerHTML = `<thead><tr><th class="ck"><input type="checkbox" id="vpAll" ${allTicked?'checked':''} title="Tick all ${rows.length}"></th>${VP_COLS.map(([k,l]) => `<th data-col="${k}" title="${esc(VP_TIPS[k]||'')}" class="${['pct','trend','since','proj','days','next','overdue'].includes(k)?'num ':''}sortable${vpColF[k]?' filtered':''}"><span class="thwrap"><span class="thl" data-sort="${k}">${l}${vpSort.k===k ? (vpSort.dir>0?' ▲':' ▼') : ''}</span><button class="xlbtn${vpColF[k]?' on':''}" data-xl="${k}" title="${vpColF[k]?'Filtered: tap to change':'Filter this column'}" aria-label="Filter ${esc(l)}">${vpColF[k]?'⧩':'▾'}</button></span></th>`).join('')}</tr></thead><tbody>` +
     (shown.map(({s,f}) => { const id = String(s.id);
       return `<tr data-id="${esc(id)}" class="${vpSel.has(id)?'sel':''}"><td class="ck"><input type="checkbox" data-ck="${esc(id)}" ${vpSel.has(id)?'checked':''}></td>
         <td><b>${esc(s.name)}</b></td><td>${esc(String(yearNum(s.year)||''))}</td><td>${esc(s.tutor)}</td><td>${s.da?'<span class="datag">DA</span>':''}</td>
         <td class="num"><b>${fmtPct(f.p)}</b></td><td class="num">${trendTag(f)}</td><td class="num">${f.sinceFirst ? `<span class="arrow ${f.sinceFirst.dir}" title="${Math.round(f.sinceFirst.after.pct)}% since their first check-in, against ${Math.round(f.sinceFirst.before.pct)}% in ${esc(f.sinceFirst.label)}">${ARROW[f.sinceFirst.dir]}</span> <span class="cellmeta">${Math.round(f.sinceFirst.after.pct)}%</span>` : ''}</td><td class="num">${f.proj ? `<span class="${f.proj.pct < 90 ? 'bad-t' : ''}" title="If they carry on like ${esc(f.proj.basis)}">${Math.round(f.proj.pct)}%</span>${f.proj.risk ? ' <span class="tag bad" title="Above 90% now">⚠</span>' : ''}` : ''}</td>
         <td class="num">${f.target!=null?f.target+'%':''}</td><td class="num">${f.target==null?'':f.rewardDue?'✓':f.reachable?fmtDays(f.need).replace(' days','').replace(' day',''):'–'}</td>
         <td>${vpStatus(f)[0]}</td><td class="num">${overdueTxt(f)}</td><td>${f.groups.map(gPill).join(' ')}</td><td class="cellmeta">${f.last?nice(f.last.date):''}</td></tr>`; }).join('') || '<tr><td colspan="15" class="cellmeta">No students match.</td></tr>') + '</tbody>';
-  $('vpMore').style.display = rows.length > vpLimit ? '' : 'none';
-  $('vpMore').textContent = `Show ${Math.min(100, rows.length - vpLimit)} more (${rows.length - vpLimit} not shown)`;
+  $('vpMore').style.display = $('vpAllRows').style.display = rows.length > vpLimit ? '' : 'none';
+  $('vpMore').textContent = `Show ${Math.min(100, rows.length - vpLimit)} more`;
+  $('vpAllRows').textContent = `Show all ${rows.length} rows`;
+  { const nf = Object.keys(vpColF).length;
+    $('vpFiltInfo').innerHTML = nf ? `Showing <b>${rows.length}</b> of ${vpBase.length} · filtered by ${Object.keys(vpColF).map(k => esc(VP_COLS.find(c=>c[0]===k)[1])).join(', ')} <button class="jumpchip" id="xlClearAll">Clear all filters ✕</button>` : ''; $('vpFiltInfo').style.display = nf ? '' : 'none'; }
   renderBulkBar(rows.length);
 }
 function renderBulkBar(n){
@@ -2139,12 +2222,13 @@ function renderBulkBar(n){
   const opts = manual.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
   $('bulkBar').innerHTML = vpSel.size
     ? `<b>${vpSel.size} ticked</b>${manual.length ? `<select id="bulkGroup">${opts}</select><button class="btn small primary" id="bulkAdd">Add to group</button><button class="btn small" id="bulkRemove">Remove from group</button>` : '<span class="cellmeta">Make a manual group in Settings first.</span>'}<button class="btn small" id="bulkClear">Untick all</button>`
-    : `<span class="cellmeta">${n} students. Tick students to add them to a group${manual.length ? ' ('+manual.map(g=>esc(g.name)).join(', ')+')' : ''}. The automatic groups fill themselves.</span>`;
+    : `<span class="cellmeta">${n} students. Use ▾ on a column to filter it, like in Excel. Tick students to add them to a group${manual.length ? ' ('+manual.map(g=>esc(g.name)).join(', ')+')' : ''}. The automatic groups fill themselves.</span>`;
   $('bulkBar').insertAdjacentHTML('beforeend', `<span class="spacer"></span><button class="btn small" id="vpCopy" title="Copy these ${n} rows to paste into Excel or Sheets">Copy table</button><button class="btn small" id="vpExport">Export ${n} (.xlsx)</button>`);
   $('bulkBar').classList.toggle('on', vpSel.size > 0); $('vpWrap').classList.toggle('bulkon', vpSel.size > 0);
 }
 $('vpTable').onclick = e => {
-  const th = e.target.closest('th[data-sort]');
+  const xb = e.target.closest('[data-xl]'); if(xb){ e.stopPropagation(); openXL(xb.dataset.xl, xb); return; }
+  const th = e.target.closest('[data-sort]');
   if(th){ const k = th.dataset.sort; vpSort = vpSort.k===k ? {k, dir:-vpSort.dir} : {k, dir:1}; renderLists(); return; }
   if(e.target.id==='vpAll'){ const on = e.target.checked; vpRows.forEach(x => on ? vpSel.add(String(x.s.id)) : vpSel.delete(String(x.s.id))); renderLists(); return; }
   const ck = e.target.closest('[data-ck]');
@@ -2152,6 +2236,64 @@ $('vpTable').onclick = e => {
   const tr = e.target.closest('tr[data-id]'); if(tr) openStudent(tr.dataset.id);
 };
 $('vpMore').onclick = () => { vpLimit += 100; renderLists(); };
+$('vpAllRows').onclick = () => { vpLimit = 1e6; renderLists(); };
+$('vpFiltInfo').onclick = e => { if(e.target.id==='xlClearAll'){ vpColF = {}; vpLimit = 100; renderLists(); } };
+/* the Excel-style filter menu */
+let xlKey = null;
+function openXL(k, btn){
+  closeXL(); xlKey = k;
+  const label = VP_COLS.find(c => c[0]===k)[1];
+  const pool = vpBase.filter(x => passAll(x, k)), counts = new Map();
+  pool.forEach(x => fvList(k, x).forEach(v => counts.set(v, (counts.get(v)||0)+1)));
+  const ord = VP_FORDER[k];
+  let vals = [...counts.keys()];
+  if(k==='year') vals.sort((a,b) => yearNum(a)-yearNum(b) || a.localeCompare(b));
+  else if(ord) vals.sort((a,b) => (ord.indexOf(a)+1||99) - (ord.indexOf(b)+1||99));
+  else vals.sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
+  const cur = vpColF[k];
+  (cur ? [...cur] : []).forEach(v => { if(!counts.has(v)){ vals.push(v); counts.set(v, 0); } });   // keep ticked values that other filters have hidden
+  const m = document.createElement('div'); m.id = 'xlMenu'; m.className = 'xlmenu';
+  m.innerHTML = `<div class="xlhead">${esc(label)}</div>
+    <button class="xlsort" data-xs="1">↑ Sort ${ord||k==='name'||k==='form'||k==='status'||k==='groups' ? 'A to Z' : 'smallest to largest'}</button>
+    <button class="xlsort" data-xs="-1">↓ Sort ${ord||k==='name'||k==='form'||k==='status'||k==='groups' ? 'Z to A' : 'largest to smallest'}</button>
+    <input type="search" class="xlq" placeholder="Search">
+    <label class="xlall"><input type="checkbox" data-xall> <span>(Select all)</span></label>
+    <div class="xlvals">${vals.map(v => `<label><input type="checkbox" value="${esc(v)}" ${!cur || cur.has(v) ? 'checked' : ''}> <span>${esc(v)}</span><span class="cnt">${counts.get(v)}</span></label>`).join('') || '<div class="cellmeta">Nothing to filter.</div>'}</div>
+    <div class="xlbtns"><button class="btn small" data-xclear ${cur?'':'disabled'}>Clear filter</button><span class="spacer"></span><button class="btn small" data-xcancel>Cancel</button><button class="btn small primary" data-xok>OK</button></div>`;
+  document.body.appendChild(m);
+  const r = btn.getBoundingClientRect(), w = Math.min(280, innerWidth - 16);
+  m.style.width = w+'px'; m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w + 6))+'px'; m.style.top = (r.bottom + 4)+'px';
+  // fit it on screen, above the phone's bottom tab bar
+  const nav = $('nav'), nr = nav ? nav.getBoundingClientRect() : null, navH = nr && nr.top > innerHeight/2 ? innerHeight - nr.top : 0;
+  const vb = m.querySelector('.xlvals'), rest = m.offsetHeight - vb.offsetHeight, room = innerHeight - navH - 16;
+  vb.style.maxHeight = Math.max(110, Math.min(300, room - rest - 8))+'px';
+  m.style.top = Math.max(8, Math.min(r.bottom + 4, room - m.offsetHeight))+'px';
+  const boxes = () => [...m.querySelectorAll('.xlvals input')], visible = () => boxes().filter(b => b.closest('label').style.display!=='none');
+  const syncAll = () => { const v = visible(), on = v.filter(b => b.checked).length; const a = m.querySelector('[data-xall]'); a.checked = v.length && on===v.length; a.indeterminate = on>0 && on<v.length; };
+  syncAll();
+  m.querySelector('.xlq').oninput = e => { const q = e.target.value.trim().toLowerCase();
+    boxes().forEach(b => b.closest('label').style.display = !q || b.value.toLowerCase().includes(q) ? '' : 'none');
+    if(q) boxes().forEach(b => b.checked = b.closest('label').style.display!=='none');   // like Excel: searching ticks just the matches
+    syncAll(); };
+  m.onclick = e => {
+    e.stopPropagation();
+    if(e.target.matches('[data-xall]')){ visible().forEach(b => b.checked = e.target.checked); syncAll(); return; }
+    if(e.target.matches('.xlvals input')){ syncAll(); return; }
+    const sb = e.target.closest('[data-xs]'); if(sb){ vpSort = {k, dir:+sb.dataset.xs}; closeXL(); renderLists(); return; }
+    if(e.target.closest('[data-xcancel]')){ closeXL(); return; }
+    if(e.target.closest('[data-xclear]')){ delete vpColF[k]; closeXL(); vpLimit = 100; renderLists(); return; }
+    if(e.target.closest('[data-xok]')){
+      const all = boxes(), on = all.filter(b => b.checked).map(b => b.value);
+      if(on.length===all.length) delete vpColF[k]; else vpColF[k] = new Set(on);
+      closeXL(); vpLimit = 100; renderLists(); return; }
+  };
+  m.querySelector('.xlq').onkeydown = e => { if(e.key==='Enter') m.querySelector('[data-xok]').click(); };
+  setTimeout(() => m.querySelector('.xlq').focus(), 0);
+}
+function closeXL(){ const m = $('xlMenu'); if(m) m.remove(); xlKey = null; }
+document.addEventListener('click', e => { if(xlKey && !e.target.closest('#xlMenu')) closeXL(); });
+document.addEventListener('keydown', e => { if(e.key==='Escape' && xlKey) closeXL(); });
+window.addEventListener('resize', () => { if(xlKey) closeXL(); });
 $('bulkBar').onclick = e => {
   if(e.target.id==='bulkClear'){ vpSel.clear(); renderLists(); return; }
   if(e.target.id==='vpExport'){ exportXLSX(); return; }
@@ -2170,11 +2312,12 @@ $('bulkBar').onclick = e => {
 function uCardHTML({s, u}, done){
   const w = whereNow(s);
   const when = done ? `<span class="donebadge undo${u.doneToday.type==='unotin'?' notin':''}" data-undo="${esc(s.id)}" data-kind="${u.doneToday.type}" role="button" title="Tap to undo">${u.doneToday.type==='unotin'?'Not in today':'✓ Checked in'}<span class="ux">✕</span></span>`
-    : u.outstanding ? `<span class="cardside"><span class="st ${u.overdue?'bad':'warn'}">${u.overdue ? u.overdue+' day'+(u.overdue===1?'':'s')+' overdue' : 'Due today'}</span><span class="notinbtn" data-unotin="${esc(s.id)}" role="button">Not in</span></span>`
+    : u.outstanding ? `<span class="cardside"><span class="st ${u.overdue?'bad':'warn'}">${u.overdue ? u.overdue+' day'+(u.overdue===1?'':'s')+' overdue' : 'Due today'}</span><span class="notinbtn" data-unotin="${esc(s.id)}" role="button">Not in</span><span class="notinbtn ltobtn" data-lto="${esc(s.id)}" role="button">Long-term off</span></span>`
     : `<span class="st">Due ${nice(u.due)}</span>`;
-  return `<button class="card${done?' done':''}" data-id="${esc(s.id)}">
+  const fi = info(s);
+  return `<button class="card${done?' done':''}${fi.backOpen&&!done?' back':''}" data-id="${esc(s.id)}">
     <div class="nm">${esc(s.name)}</div><div class="pct ucount">${u.now}<small> U</small></div>
-    <div class="meta">${esc(s.year||'No year')} · ${esc(s.tutor)}${s.da?' <span class="datag">DA</span>':''} · ${fmtPct(info(s).p)}${patTags(s)}</div>${when}
+    <div class="meta">${esc(s.year||'No year')} · ${esc(s.tutor)}${s.da?' <span class="datag">DA</span>':''} · ${fmtPct(fi.p)}${backTag(fi)}${patTags(s)}</div>${when}
     <div class="goal">${dots(u.step, u.N, 'U-code check-in')} <span class="cellmeta">check-in ${u.step+1} of ${u.N}</span>${u.rounds?' <span class="cellmeta">· round '+(u.rounds+1)+'</span>':''}${u.last?' <span class="cellmeta">· last '+nice(u.last.date)+'</span>':''}</div>
     ${hasTimetable() && !done ? `<div class="where">${PIN}<span>${w ? (w.now ? placeHTML(w)+' <span class="cellmeta">now</span>' : '<span class="cellmeta">Next '+DAYNAME[w.day].slice(0,3)+' '+w.per+':</span> '+placeHTML(w)) : 'No timetable'}</span><span class="loc">${w?locLabel(w.room):''}</span></div>` : ''}
   </button>`;
@@ -2201,6 +2344,7 @@ function renderUTab(){
 ['uQ','uYear','uShow'].forEach(id => $(id).addEventListener('input', renderUTab));
 $('uCards').onclick = e => {
   const ub = e.target.closest('[data-undo]'); if(ub){ e.preventDefault(); undoToday(ub.dataset.undo, ub.dataset.kind); return; }
+  const lt = e.target.closest('[data-lto]'); if(lt){ e.preventDefault(); markLTO(lt.dataset.lto); return; }
   const ni = e.target.closest('[data-unotin]'); if(ni){ e.preventDefault(); markNotIn(ni.dataset.unotin, 'unotin'); return; }
   if(e.target.closest('#uDone > summary')){ setTimeout(() => { uDoneOpen = !!document.querySelector('#uDone[open]'); }, 0); return; }
   const c = e.target.closest('.card'); if(c) openStudent(c.dataset.id);
@@ -2483,7 +2627,7 @@ const VPVIEW_KEY = 'attendanceMilestones.vpView';
 let vpRestored = false;
 function saveVPView(){
   if(!user || !vpLike(user.role) || user.viewing || !vpRestored) return;
-  try { localStorage.setItem(VPVIEW_KEY, JSON.stringify({sort:vpSort, list:curList, fYear:$('fYear').value, fTutor:$('fTutor').value, fBand:$('fBand').value, fGroup:$('fGroup').value, fCheck:$('fCheck').value})); } catch(e){}
+  try { localStorage.setItem(VPVIEW_KEY, JSON.stringify({sort:vpSort, list:curList, colF: Object.fromEntries(Object.entries(vpColF).map(([k,v]) => [k, [...v]]))})); } catch(e){}
 }
 function restoreVPView(){
   vpRestored = true;
@@ -2492,7 +2636,7 @@ function restoreVPView(){
   if(v.sort && VP_COLS.some(c=>c[0]===v.sort.k)) vpSort = v.sort;
   if(['new','reward','check','all'].includes(v.list)){ curList = v.list; document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x.dataset.l===curList)); }
   const setSel = (id, val) => { const e = $(id); if(!val) return; if(![...e.options].some(o=>o.value===val)) e.insertAdjacentHTML('beforeend', `<option value="${esc(val)}">${esc(val)}</option>`); e.value = val; };
-  setSel('fYear', v.fYear); setSel('fTutor', v.fTutor); setSel('fBand', v.fBand); setSel('fGroup', v.fGroup); setSel('fCheck', v.fCheck);
+  if(v.colF) Object.entries(v.colF).forEach(([k, arr]) => { if(VP_FV[k] && Array.isArray(arr)) vpColF[k] = new Set(arr); });
 }
 
 /* ---------- jump from Monitoring numbers to the matching list ---------- */
@@ -2511,6 +2655,14 @@ function jumpTo(kind, extra){
     if(![...$('fGroup').options].some(o=>o.value===g)) $('fGroup').insertAdjacentHTML('beforeend', `<option value="${esc(g)}"></option>`);
     $('fGroup').value = g;
     if(extra && extra.y && !isPastoral(user.role)){ if(![...$('fYear').options].some(o=>o.value===extra.y)) $('fYear').insertAdjacentHTML('beforeend', `<option>${esc(extra.y)}</option>`); $('fYear').value = extra.y; }
+  }
+  if(vpLike(user.role) && !user.viewing){
+    vpColF = {};
+    if(kind==='group' || kind==='groupyear'){ const g = extra && extra.g || 'any', gg = groupById(g);
+      if(g==='any'){ const names = new Set(); allStudents().forEach(s => info(s).groups.forEach(x => names.add(x.name))); vpColF.groups = names; }
+      else if(g==='da') vpColF.da = new Set(['DA']);
+      else if(gg) vpColF.groups = new Set([gg.name]);
+      if(extra && extra.y) vpColF.year = new Set([extra.y]); }
   }
   document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x.dataset.l===curList));
   cardLimit = 50; vpLimit = 100; closeStudent(); showSection('lists'); window.scrollTo(0,0); renderAll();
@@ -2663,9 +2815,12 @@ function renderDetail(){
     ${f.sinceFirst || f.proj ? `<div class="factrow">${f.sinceFirst ? `<span>Since first check-in (${nice(f.logs.find(l => CONTACT_TYPES.includes(l.type)).date)}): <b>${Math.round(f.sinceFirst.after.pct)}%</b> <span class="cellmeta">against ${Math.round(f.sinceFirst.before.pct)}% in ${esc(f.sinceFirst.label)}</span> <span class="arrow ${f.sinceFirst.dir}">${ARROW[f.sinceFirst.dir]}</span></span>` : ''}
       ${f.proj ? `<span>On course to finish around <b class="${f.proj.pct < 90 ? 'bad-t' : ''}">${Math.round(f.proj.pct)}%</b> <span class="cellmeta">if they carry on like ${esc(f.proj.basis)}</span>${f.proj.risk ? ' <span class="tag bad">⚠ heading below 90%</span>' : ''}</span>` : ''}</div>` : ''}
     ${seenTodayHTML(f)}
+    ${f.lto ? `<div class="msg warn ltomsg">Long-term off since ${nice(f.lto.date)}${f.lto.staff?' (marked by '+esc(f.lto.staff)+')':''}. They're off everyone's lists until the register shows them back in school. <button class="btn small" id="ltoEnd">They're back: put them on the lists</button></div>` : ''}
+    ${f.backOpen ? `<div class="msg info">Back after long-term absence: off from ${nice(f.back.since)}, back in school from ${nice(f.back.date)}. Worth a check-in.</div>` : ''}
     <div class="actions">
       <button class="act ${todayLogs('checkin').length?'done':''}" data-act="checkin"><span class="dot">✓</span><span>Check-in completed${f.ciMax?' '+dots(f.ciDone, f.ciMax):''}<span class="sub">${subOf(ci,'Not yet')}${f.finished&&!f.offTrack?' · all check-ins done':''}</span></span></button>
       ${f.list ? `<button class="act notin ${f.notinToday?'done':''}" data-act="notin"><span class="dot">✕</span><span>Not in today<span class="sub">${f.notinToday?'Marked today by '+esc(f.notinToday.staff)+': back on the list tomorrow':'Clears the card until tomorrow'}</span></span></button>` : ''}
+      ${f.list && !f.lto ? `<button class="act notin" data-act="lto"><span class="dot">⏸</span><span>Long-term off<span class="sub">Off everyone's lists until the register shows them back in school</span></span></button>` : ''}
       ${pickGoal!=null && !f.rewardDue ? `<div class="agreebox"><div class="rbtitle">Agreed reward for ${pickGoal}%${groupRewards(s).length?' <span class="cellmeta">(set for '+esc([...new Set(groupRewards(s).map(r=>r.group))].join(', '))+')</span>':''}: <span class="cellmeta">tap one, then Goal set below</span></div>
         <div class="rchips agree">${rewardChoices(s, pickGoal).map(r => `<button data-agree="${esc(r.name)}" class="${pickReward===r.name?'on':''}">${pickReward===r.name?'✓ ':''}${esc(r.name)}</button>`).join('')}</div></div>` : ''}
       <button class="act ${gl&&gl.date===TODAY?'done':''}" data-act="goal" ${pickGoal==null?'disabled':''}><span class="dot">✓</span><span>Goal set${pickGoal?' · '+pickGoal+'%':''}<span class="sub">${gl? 'Current goal '+gl.m+'%'+(gl.reward?' · agreed reward: '+esc(gl.reward):'') : 'No goal yet'}</span></span></button>
@@ -2689,7 +2844,7 @@ function renderDetail(){
     <details class="plain"><summary>Add a note</summary><textarea id="note" rows="2" placeholder="Saved with your next tap"></textarea></details>
     ${hasTimetable() ? `<details class="plain" id="ttBox" ${ttOpen2?'open':''}><summary>Timetable</summary><div id="ttDay">${ttDayHTML(s, ttView)}</div></details>` : ''}
     <details class="plain"><summary>History (${f.logs.length})</summary>
-    <ul class="hist">${f.logs.slice().reverse().map(l => `<li><span class="d">${nice(l.date)}${logTime(l)?'<br><small>'+logTime(l)+'</small>':''}</span><span>${l.type==='checkin'?'Check-in':l.type==='goal'?'Goal set: '+l.m+'%'+(l.reward?' · agreed reward: '+esc(l.reward):''):l.type==='tutor'?'Tutor spoke to them about '+l.m+'%':l.type==='tutoraway'?'Tutor: not in this week':l.type==='notin'?'Not in today':l.type==='unotin'?'U codes: not in today':l.type==='ucheck'?'U-code check-in'+(l.m!=null?' ('+l.m+' U codes)':''):'<b>Reward given: '+l.m+'%'+(l.reward?' · '+esc(l.reward):'')+'</b>'} · ${esc(l.staff)}${l.note?'<br><span class="cellmeta">'+esc(l.note)+'</span>':''}</span></li>`).join('') || '<li class="cellmeta">Nothing logged yet.</li>'}
+    <ul class="hist">${f.logs.slice().reverse().map(l => `<li><span class="d">${nice(l.date)}${logTime(l)?'<br><small>'+logTime(l)+'</small>':''}</span><span>${l.type==='checkin'?'Check-in':l.type==='goal'?'Goal set: '+l.m+'%'+(l.reward?' · agreed reward: '+esc(l.reward):''):l.type==='tutor'?'Tutor spoke to them about '+l.m+'%':l.type==='tutoraway'?'Tutor: not in this week':l.type==='notin'?'Not in today':l.type==='unotin'?'U codes: not in today':l.type==='ucheck'?'U-code check-in'+(l.m!=null?' ('+l.m+' U codes)':''):l.type==='lto'?'Marked long-term off':l.type==='ltoend'?'Put back on the lists (back from long-term absence)':'<b>Reward given: '+l.m+'%'+(l.reward?' · '+esc(l.reward):'')+'</b>'} · ${esc(l.staff)}${l.note?'<br><span class="cellmeta">'+esc(l.note)+'</span>':''}</span></li>`).join('') || '<li class="cellmeta">Nothing logged yet.</li>'}
       <li><span class="d">${state.firstListed[s.id]?nice(state.firstListed[s.id]):''}</span><span class="cellmeta">First on the list</span></li></ul></details>
   `;
 }
@@ -3290,6 +3445,7 @@ let sortTouched = false; $('fSort').addEventListener('input', () => sortTouched 
 $('fBtn').onclick = () => { const b = $('filterBox'); b.hidden = !b.hidden; $('fBtn').classList.toggle('on', !b.hidden); };
 $('cards').onclick = e => { if(Date.now()-swipedAt < 450) return;
   const ub = e.target.closest('[data-undo]'); if(ub){ e.preventDefault(); undoToday(ub.dataset.undo, ub.dataset.kind); return; }
+  const lt = e.target.closest('[data-lto]'); if(lt){ e.preventDefault(); markLTO(lt.dataset.lto); return; }
   const ni = e.target.closest('[data-notin]'); if(ni){ e.preventDefault(); markNotIn(ni.dataset.notin); return; }
   if(e.target.closest('.donesec > summary')){ setTimeout(() => { doneOpen = !!document.querySelector('.donesec[open]'); }, 0); return; }
   if(e.target.id==='moreCards'){ cardLimit += 50; renderLists(); return; } const c = e.target.closest('.card'); if(c) openStudent(c.dataset.id); };
@@ -3303,7 +3459,9 @@ $('dBody').onclick = e => {
   const rw = e.target.closest('[data-rw]'); if(rw){ record('reward', rw.dataset.rw); return; }
   const ag = e.target.closest('[data-agree]'); if(ag){ pickReward = pickReward===ag.dataset.agree ? null : ag.dataset.agree; const n=$('note')?.value; renderDetail(); if(n) $('note').value=n; return; }
   const gb = e.target.closest('[data-grp]'); if(gb){ const s = curUpload().rows[selId], g = groupById(gb.dataset.grp); const on = !(state.members[g.id]||{})[s.id]; setTargets([s.id], on, g.id); lastAction = {groupChange:true, ids:[s.id], on, group:g.id}; toast((on ? 'Added to ' : 'Removed from ')+g.name); renderAll(); return; }
-  const a = e.target.closest('[data-act]'); if(a && !a.disabled) record(a.dataset.act);
+  if(e.target.id==='ltoEnd'){ const f = info(curUpload().rows[selId]); if(f.lto && f.lto.date===TODAY && (f.lto.staff===user.name || vpLike(user.role))) removeLog(f.lto), renderAll(); else endLTO(selId); return; }
+  const a = e.target.closest('[data-act]'); if(a && a.dataset.act==='lto'){ markLTO(selId); return; }
+  if(a && !a.disabled) record(a.dataset.act);
 };
 const S = state => state.settings;
 function setSetting(k,v){ state.settings[k]=v; saveSettings(); renderAll(); }
@@ -3466,7 +3624,7 @@ setInterval(() => { if(state.settings.clock==='live' && $('s-lists').classList.c
 /* ---------- tutor view ---------- */
 function renderTutor(){
   const rows = students().map(s => ({s, f:info(s)}));
-  const st = f => f.tutorChat ? 2 : f.tutorAway ? 1 : 0;
+  const st = f => f.tutorChat ? 2 : f.tutorAway || f.lto ? 1 : 0;
   const win = rows.filter(x => x.f.tutorWin).sort((a,b) => st(a.f)-st(b.f) || a.f.need-b.f.need);
   const rest = rows.filter(x => !x.f.tutorWin && x.f.list);
   const spoken = win.filter(x => x.f.tutorChat).length;
@@ -3478,12 +3636,13 @@ function renderTutor(){
   $('tStats').innerHTML = win.length ? `<b>${spoken} of ${win.length}</b> spoken to${away?` · ${away} not in this week`:''}` : '';
   $('tCards').innerHTML = win.length ? win.map(({s,f}) => {
     const first = s.name.split(', ').reverse()[0];
-    const ch = f.tutorChat, today = ch && ch.date===TODAY, aw = f.tutorAway;
-    return `<div class="tcard${ch?' done':aw?' away':''}">
-      <div><div class="nm">${esc(s.name)}</div><div class="cellmeta">${fmtPct(f.p)} now${f.trend?' '+trendTag(f):''}${coverMap().has(String(s.id)) ? ' · '+esc(s.tutor) : ''}${covTag(s)}${patTags(s, 1)}</div></div>
+    const ch = f.tutorChat, today = ch && ch.date===TODAY, aw = f.tutorAway, lt = f.lto;
+    return `<div class="tcard${ch?' done':aw||lt?' away':''}${f.backOpen&&!ch?' back':''}">
+      <div><div class="nm">${esc(s.name)}</div><div class="cellmeta">${fmtPct(f.p)} now${f.trend?' '+trendTag(f):''}${coverMap().has(String(s.id)) ? ' · '+esc(s.tutor) : ''}${covTag(s)}${backTag(f)}${patTags(s, 1)}</div></div>
       <div class="tbtns">
         <button class="tick${ch?' on':''}" data-tid="${esc(s.id)}"><span class="dot">✓</span>${ch ? (today?'Spoke today':'Spoke '+nice(ch.date)) : 'Spoke to them'}</button>
-        ${ch ? '' : `<button class="awaybtn${aw?' on':''}" data-aid="${esc(s.id)}">${aw ? '✓ Not in this week' : 'Not in this week'}</button>`}
+        ${ch || lt ? '' : `<button class="awaybtn${aw?' on':''}" data-aid="${esc(s.id)}">${aw ? '✓ Not in this week' : 'Not in this week'}</button>`}
+        ${ch || aw ? '' : `<button class="awaybtn${lt?' on':''}" data-ltid="${esc(s.id)}">${lt ? '✓ Long-term off' : 'Long-term off'}</button>`}
       </div>
       <div class="say">${f.streak.days>=3?esc(first)+' has been in every day for '+f.streak.days+(f.streak.capped?'+':'')+' days. ':''}If ${esc(first)} is in every day until <b>${nice(f.byDate)}</b>, they'll reach <b>${f.target}%</b>. That's ${fmtDays(f.need)}.</div>
     </div>`; }).join('')
@@ -3493,6 +3652,10 @@ function renderTutor(){
     (rest.map(({s,f}) => `<tr><td>${esc(s.name)}</td><td class="num">${fmtPct(f.p)}</td><td>${f.target!=null?f.target+'%':'–'}</td><td class="num">${f.target==null?'–':f.rewardDue?'Reached':f.reachable?fmtDays(f.need):'Not this year'}</td></tr>`).join('') || '<tr><td colspan="4" class="cellmeta">Nobody else.</td></tr>') + '</tbody>';
 }
 $('tCards').onclick = e => {
+  const lb = e.target.closest('[data-ltid]');
+  if(lb){ const s = curUpload().rows[lb.dataset.ltid], f = info(s);
+    if(f.lto){ if(f.lto.staff===user.name || vpLike(user.role)) removeLog(f.lto); else toast('Marked by '+f.lto.staff+', so only they can undo it.'); renderAll(); return; }
+    markLTO(s.id); return; }
   const a = e.target.closest('[data-aid]');
   if(a){
     const s = curUpload().rows[a.dataset.aid], f = info(s);
