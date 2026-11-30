@@ -856,10 +856,16 @@ body.training header{box-shadow:inset 0 -4px 0 #f2c230}
     </div>
     <div class="sethead">Data and set-up (one-off)</div>
     <div class="panel" id="importPanel" style="display:none">
-      <h2>Synergy import</h2>
-      <p class="hint">The app can fetch the Tracker-Milestones report from Synergy by itself every school morning, so nobody has to upload it. The password is stored in the script's private settings and never shown again.</p>
+      <h2>Automatic import</h2>
+      <p class="hint">The app can fetch the attendance figures by itself every school day, so nobody has to upload them. Choose where they come from.</p>
       <div class="msg" id="importState"></div>
-      <div class="grid-form">
+      <label class="check" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0 4px"><input type="radio" name="impSrc" value="drive"> <span><b>A Google Drive folder</b>: the app reads the newest CSV or Excel file in it (for example one saved each day by a Power Automate flow from Power BI)</span></label>
+      <label class="check" style="display:flex;gap:8px;align-items:flex-start;margin:4px 0 8px"><input type="radio" name="impSrc" value="synergy"> <span><b>Straight from Synergy</b>: a report address with a username and password</span></label>
+      <div class="grid-form" id="impDriveRow" style="display:none">
+        <label class="field" style="grid-column:1/-1">Google Drive folder link<input type="text" id="impFolder" placeholder="https://drive.google.com/drive/folders/…"></label>
+      </div>
+      <p class="hint" id="impDriveHint" style="display:none;margin:4px 0 0">The folder must belong to, or be shared with, the account that deployed the app. Only files made <b>today</b> are imported automatically, so an old file is never counted as a new day; if the flow didn't run, you'll see a warning here.</p>
+      <div class="grid-form" id="impSynRow">
         <label class="field">Synergy address<input type="text" id="impUrl" placeholder="https://…"></label>
         <label class="field">Username<input type="text" id="impUser" autocomplete="off"></label>
         <label class="field">Password<input type="password" id="impPass" autocomplete="new-password" placeholder=""></label>
@@ -871,7 +877,7 @@ body.training header{box-shadow:inset 0 -4px 0 #f2c230}
       </div>
       <div class="msg" id="importMsg"></div>
       <label class="radio" style="margin-top:6px"><input type="checkbox" id="impDaily"> Import automatically every school day at <input type="time" id="impTime" value="18:00" step="300"></label>
-      <p class="hint" style="margin:2px 0 0">Choose a time after the afternoon register (after 3:30pm), so each import covers one whole day and the app can record who missed which day. Before 8:50am also works: it counts for the previous school day. Imports during the school day still update the figures but aren't used for the day-by-day record. Google runs it within about 15 minutes of the time you choose.</p>
+      <p class="hint" style="margin:2px 0 0">With a Drive folder, choose a time after the flow saves its file (for example flow at 5pm, import at 5:30pm). Choose a time after the afternoon register (after 3:30pm), so each import covers one whole day and the app can record who missed which day. Before 8:50am also works: it counts for the previous school day. Imports during the school day still update the figures but aren't used for the day-by-day record. Google runs it within about 15 minutes of the time you choose.</p>
     </div>
     <div class="panel" id="scPanel">
       <h2>Staff codes</h2>
@@ -3527,14 +3533,20 @@ $('staffTable').onclick = e => { const b = e.target.closest('[data-stdel]'); if(
 $('staffAdd').onclick = () => { state.staff.push({name:'', email:'', role:'pl', year:''}); renderSettings(); };
 let importCfgLoaded = false;
 function impMsg(k, h){ const m = $('importMsg'); m.className = 'msg '+k; m.innerHTML = h; }
+function impSource(){ return (document.querySelector('input[name=impSrc]:checked')||{}).value || 'synergy'; }
+function showImpSource(){ const d = impSource()==='drive'; $('impDriveRow').style.display = $('impDriveHint').style.display = d ? '' : 'none'; $('impSynRow').style.display = d ? 'none' : ''; }
+document.querySelectorAll('input[name=impSrc]').forEach(r => r.onchange = showImpSource);
 function showImportCfg(c){
+  const src = document.querySelector(`input[name=impSrc][value=${c.folder ? 'drive' : 'synergy'}]`); if(src) src.checked = true; showImpSource();
+  $('impFolder').value = c.folder ? 'https://drive.google.com/drive/folders/'+c.folder : '';
   $('impUrl').value = c.url; $('impUser').value = c.user; $('impPass').value = ''; $('impPass').placeholder = c.hasPass ? '•••••••• saved (type to change)' : '';
   $('impDaily').checked = c.daily; if(c.time) $('impTime').value = c.time;
   const st = $('importState');
   if(c.lastError){ st.className = 'msg bad'; st.textContent = '⚠ The last import failed: '+c.lastError; }
   else if(c.daily){ st.className = 'msg ok'; st.textContent = '✓ Automatic import is on, every school day at about '+(c.time||'18:00')+'.'+(c.last ? ' Last: '+c.last+'.' : ''); }
-  else if(c.url){ st.className = 'msg warn'; st.textContent = 'Automatic import is off. Test the connection, then tick the box below.'+(c.last ? ' Last import: '+c.last+'.' : ''); }
-  else { st.className = 'msg info'; st.textContent = 'Not set up yet. Enter the Synergy details below.'; }
+  else if(c.url || c.folder){ st.className = 'msg warn'; st.textContent = 'Automatic import is off. Test the connection, then tick the box below.'+(c.last ? ' Last import: '+c.last+'.' : ''); }
+  else { st.className = 'msg info'; st.textContent = 'Not set up yet. Choose where the figures come from below.'; }
+  if(c.folder && !c.lastError) st.textContent += ' Reading from the Google Drive folder "'+c.folderName+'".';
 }
 function loadImportCfg(){ call('getImportConfig').then(showImportCfg).catch(()=>{}); }
 function trainMsg(c, t){ const m = $('trainMsg'); m.className = 'msg '+c; m.textContent = t; }
@@ -3557,13 +3569,14 @@ $('trainClear').onclick = () => {
   if(!API){ trainMsg('ok','✓ Nothing to clear in this showcase.'); return; }
   call('clearTraining').then(() => { trainMsg('ok','✓ Practice ticks cleared.'); bootFromServer(); }).catch(()=>{});
 };
-$('impSave').onclick = () => { impMsg('info','Saving…'); call('saveImportConfig', {url:$('impUrl').value.trim(), user:$('impUser').value.trim(), pass:$('impPass').value}).then(c => { showImportCfg(c); impMsg('ok','✓ Details saved. Now test the connection.'); }); };
+const impCfg = () => impSource()==='drive' ? {folder:$('impFolder').value.trim()} : {folder:'', url:$('impUrl').value.trim(), user:$('impUser').value.trim(), pass:$('impPass').value};
+$('impSave').onclick = () => { impMsg('info','Saving…'); call('saveImportConfig', impCfg()).then(c => { showImportCfg(c); impMsg('ok','✓ Details saved. Now test the connection.'); }).catch(e => impMsg('bad','⚠ '+esc(e.message||e))); };
 $('impTest').onclick = () => {
-  impMsg('info','Connecting to Synergy…');
-  const save = $('impPass').value || $('impUrl').value.trim() ? call('saveImportConfig', {url:$('impUrl').value.trim(), user:$('impUser').value.trim(), pass:$('impPass').value}).then(showImportCfg) : Promise.resolve();
+  impMsg('info', impSource()==='drive' ? 'Reading the newest file in the folder…' : 'Connecting to Synergy…');
+  const save = impSource()==='drive' || $('impPass').value || $('impUrl').value.trim() ? call('saveImportConfig', impCfg()).then(showImportCfg) : Promise.resolve();
   save.then(() => call('testImport')).then(r => {
     const c = r.columns, miss = Object.entries(c).filter(([k,v]) => v==='not found' && k!=='da' && k!=='id' && k!=='u').map(([k])=>k);
-    impMsg(r.students && !miss.length ? 'ok' : 'warn', `${r.students && !miss.length ? '✓ Connected.' : '⚠ Connected, but check this.'} Synergy sent ${r.rows} rows (${esc(r.type)}), and ${r.students} students can be read.<br>
+    impMsg(r.students && !miss.length ? 'ok' : 'warn', `${r.students && !miss.length ? '✓ Connected.' : '⚠ Connected, but check this.'} Found ${r.rows} rows (${esc(r.type)}), and ${r.students} students can be read.<br>
       ID: <b>${esc(c.id)}</b> · Name: <b>${esc(c.name)}</b> · Year: <b>${esc(c.year)}</b> · Form: <b>${esc(c.form)}</b> · Present: <b>${esc(c.present)}</b> · Possible: <b>${esc(c.possible)}</b> · DA: <b>${esc(c.da)}</b> · U codes: <b>${esc(c.u||'not found')}</b>${r.sessions ? '<br>Figures are sessions, so they\'ll be halved to give days.' : ''}${miss.length ? '<br>Couldn\'t find: '+miss.join(', ')+'.' : ''}`);
   }).catch(e => impMsg('bad','⚠ '+esc(e.message||e)));
 };
