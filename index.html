@@ -3820,11 +3820,12 @@ function demoSignIn(role){
 function renderDemoBar(){
   const b = $('demoBar'), on = !!(state.demo && user && !API);
   b.style.display = on ? '' : 'none'; if(!on) return;
+  let inFrame = false; try{ inFrame = window.self !== window.top; }catch(e){ inFrame = true; }
   const vp = user.role==='vp' && !user.viewing;
   b.innerHTML = `<b>Demo</b><span>Made-up students · Wednesday 10:45, period 2</span><span class="grow"></span>
     <button class="btn small ${vp?'':'primary'}" data-demo="pl">Pastoral Leader · ${esc(DEMO_YEAR)}</button>
     <button class="btn small ${vp?'primary':''}" data-demo="vp">Vice Principal</button>
-    <button class="btn small" data-demo="reset">Start again</button>`;
+    <button class="btn small" data-demo="reset">Start again</button>${inFrame ? '' : '<a class="btn small" href="tablet.html">Tablet view</a>'}`;
 }
 $('demoBar').onclick = e => { const b = e.target.closest('[data-demo]'); if(!b) return;
   if(b.dataset.demo==='reset'){ startDemo(user && user.role==='vp' && !user.viewing ? 'vp' : 'pl'); toast('Demo restarted: every tick from the last run is cleared'); }
