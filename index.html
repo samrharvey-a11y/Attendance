@@ -1062,7 +1062,9 @@ function lessonFor(s, day, pk){
     const subj = SIXTH[(id+slot*3)%SIXTH.length];
     return {what:subj, room:'6'+String.fromCharCode(65+slot)+((id%3)+1), cls:y+'/'+subj.slice(0,2)};
   }
-  const code = CYCLE[(y*7 + day*5 + p*3) % CYCLE.length];
+  // forms are taught in bands (A, B, C, D), so a year group is spread across different subjects and blocks at any one time
+  const band = ((s.tutor||'').replace(/^\d+/,'').charCodeAt(0) || 0) % 4;
+  const code = CYCLE[(y*7 + day*5 + p*3 + band*6) % CYCLE.length];
   const set = (id % 4) + 1, info = SUBJ[code];
   return {what:info.n, room:info.r[(set+y) % info.r.length], cls:y+String.fromCharCode(64+set)+'/'+code+set};
 }
@@ -3772,11 +3774,15 @@ function demoStory(){
   const rest = ys.filter(r => !onSheet.has(r.id));
   // rewards agreed a couple of weeks ago by students who have since passed 90%: they've dropped off every paper list
   rest.filter(r => pc(r) >= 90 && pc(r) < 93).slice(0, 2).forEach(r => { add(r, 'goal', back(11), {m:90, reward:rw(90)}); add(r, 'checkin', back(7)); });
-  // met more than a week ago and not seen since: check-ins due
   const below = rest.filter(r => pc(r) < 90);
-  below.slice(0, 3).forEach(r => add(r, 'goal', back(8), {m:mOf(r), reward:rw(mOf(r))}));
+  // further from 90% than the paper ever looked: new to the app's list, so they're met before they slip further
+  const farPool = below.filter(r => daysNeeded(r.A, r.P, .9) > 6 && pc(r) >= 75);
+  const far = [0, 0.33, 0.66, 1].map(t => farPool[Math.round(t * (farPool.length-1))]).filter((r, i, a) => r && a.indexOf(r)===i);
+  const others = below.filter(r => !far.includes(r));
+  // met more than a week ago and not seen since: check-ins due
+  others.slice(0, 3).forEach(r => add(r, 'goal', back(8), {m:mOf(r), reward:rw(mOf(r))}));
   // everyone else in the year below 90% is already being looked after: met, and checked in on recently
-  below.slice(3).forEach(r => { add(r, 'goal', back(12), {m:mOf(r), reward:rw(mOf(r))}); add(r, 'checkin', back(1)); });
+  others.slice(3).forEach(r => { add(r, 'goal', back(12), {m:mOf(r), reward:rw(mOf(r))}); add(r, 'checkin', back(1)); });
   state.log.sort((a,b) => a.date<b.date?-1:a.date>b.date?1:0);
   invalidate();
   // anyone above 90% still showing (the app's own early warnings): keep the one closest to 90%, quietly check in on the rest
