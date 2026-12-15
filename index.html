@@ -507,6 +507,8 @@ body.training header{box-shadow:inset 0 -4px 0 #f2c230}
 .sd-p{background:#bfe3cc}.sd-h{background:#f5c16c}.sd-a{background:#e46a5f}.sd-q{background:repeating-linear-gradient(45deg,#e46a5f55,#e46a5f55 3px,#fff 3px,#fff 6px)}
 .sd-x{background:#c8c8d0}.sd-n,.sd-e{background:#f3f4f6}.sd-hol{background:repeating-linear-gradient(45deg,#e3e6eb,#e3e6eb 3px,#fff 3px,#fff 6px)}
 .sd.late::after{content:'';position:absolute;right:2px;top:2px;width:5px;height:5px;border-radius:50%;background:#7a1f16}
+.sd-u{background:#9b7fd1}.sd-u::after{content:'U';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 9px/1 system-ui,sans-serif;color:#fff}
+.stripkey .sd-u::after{font-size:8px}
 .stripkey{display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;color:var(--muted);margin-top:6px}
 
 .arrow{display:inline-block;font-weight:800;font-size:15px;line-height:1;padding:2px 6px;border-radius:6px;cursor:help}
@@ -1861,8 +1863,8 @@ function patternsOf(s){
   const lates = win.filter(x => x.c==='h' || x.c==='a');
   if(lates.length >= 3){
     const byW = [0,0,0,0,0,0,0]; lates.forEach(x => byW[x.w]++); const top = byW.indexOf(Math.max(...byW));
-    if(byW[top] >= 0.5*lates.length && byW[top] >= 2) add('late'+top, 'Late on '+DAYNAME[top].slice(0,3), `Late after the register closed ${lates.length} times, ${byW[top]} on ${DAYNAME[top]}s`, 3);
-    else res.findings.push(`Late after the register closed on ${lates.length} days`);
+    if(byW[top] >= 0.5*lates.length && byW[top] >= 2) add('late'+top, 'Late on '+DAYNAME[top].slice(0,3), `${lates.length} U codes (late after the register closed), ${byW[top]===lates.length ? 'all' : byW[top]} on ${DAYNAME[top]}s`, 3);
+    else res.findings.push(`${lates.length} U codes (late after the register closed)`);
   }
   // 8-10. what follows a conversation, a reward, a return from absence
   const idx = {}; all.forEach((x,i) => idx[x.date] = i);
@@ -1890,7 +1892,7 @@ function patternsOf(s){
 }
 const patTags = (s, max) => { if(!state.days || !(state.days.dates||[]).length) return ''; const p = patternsOf(s); if(!p.enough || !p.tags.length) return '';
   const show = p.tags.slice(0, max||2); return ' ' + show.map(x => `<span class="pattag" title="${esc(x.text)}">⟲ ${esc(x.label)}</span>`).join(' ') + (p.tags.length > show.length ? ` <span class="pattag more" title="${esc(p.tags.slice(show.length).map(x=>x.text).join('; '))}">+${p.tags.length-show.length}</span>` : ''); };
-const DAY_LABEL = {P:'In', H:'Missed one session', h:'Missed one session (late after the register closed)', A:'Absent', a:'Absent (late after the register closed)', '?':'Absent at some point in a gap between imports', '!':'Totals corrected', '-':'No record'};
+const DAY_LABEL = {P:'In', H:'Missed one session', h:'U code: late after the register closed (counts as half a day)', A:'Absent', a:'Absent (late after the register closed)', '?':'Absent at some point in a gap between imports', '!':'Totals corrected', '-':'No record'};
 function stripHTML(s){
   const p = patternsOf(s), recent = p.all.filter(x => x.w>=1 && x.w<=5).slice(-40);
   if(!recent.length) return '';
@@ -1898,8 +1900,8 @@ function stripHTML(s){
   const first = recent[0].date, start = addDays(first, -((parseISO(first).getDay()+6)%7)), byDate = {}; recent.forEach(x => byDate[x.date] = x.c);
   const weeks = []; for(let w0 = start; w0 <= recent[recent.length-1].date; w0 = addDays(w0, 7)){ const wk = []; for(let i = 0; i < 5; i++){ const d = addDays(w0, i); wk.push({d, c: byDate[d] || (closedOn(d) ? 'hol' : '')}); } weeks.push(wk); }
   return `<div class="strip"><div class="striphd"><span>Last ${weeks.length} weeks</span><span class="cellmeta">M T W T F</span></div>
-    <div class="stripgrid">${weeks.map(wk => `<div class="stripwk"><span class="wkl">${nice(wk[0].d).replace(/^\w+ /,'')}</span>${wk.map(x => `<i class="sd sd-${x.c==='hol'?'hol':x.c==='?'?'q':x.c==='!'?'x':x.c==='-'?'n':x.c==='P'?'p':DAY_MISS[x.c]===1?'a':DAY_MISS[x.c]===0.5?'h':'e'}${x.c==='h'||x.c==='a'?' late':''}" title="${nice(x.d)}: ${x.c==='hol'?'Holiday or INSET':DAY_LABEL[x.c]||'Not recorded yet'}"></i>`).join('')}</div>`).join('')}</div>
-    <div class="stripkey"><span><i class="sd sd-p"></i>In</span><span><i class="sd sd-h"></i>Half day</span><span><i class="sd sd-a"></i>Absent</span><span><i class="sd sd-a late"></i>U code</span><span><i class="sd sd-hol"></i>Holiday</span></div></div>`;
+    <div class="stripgrid">${weeks.map(wk => `<div class="stripwk"><span class="wkl">${nice(wk[0].d).replace(/^\w+ /,'')}</span>${wk.map(x => `<i class="sd sd-${x.c==='hol'?'hol':x.c==='?'?'q':x.c==='!'?'x':x.c==='-'?'n':x.c==='P'?'p':x.c==='h'?'u':DAY_MISS[x.c]===1?'a':DAY_MISS[x.c]===0.5?'h':'e'}${x.c==='a'?' late':''}" title="${nice(x.d)}: ${x.c==='hol'?'Holiday or INSET':DAY_LABEL[x.c]||'Not recorded yet'}"></i>`).join('')}</div>`).join('')}</div>
+    <div class="stripkey"><span><i class="sd sd-p"></i>In</span><span><i class="sd sd-h"></i>Half day</span><span><i class="sd sd-a"></i>Absent</span><span><i class="sd sd-u"></i>U code (late, half a day)</span><span><i class="sd sd-a late"></i>Absent after a U code</span><span><i class="sd sd-hol"></i>Holiday</span></div></div>`;
 }
 function patternsBoxHTML(s){
   if(!state.days || !(state.days.dates||[]).length) return '';
