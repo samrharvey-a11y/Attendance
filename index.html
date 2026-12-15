@@ -1827,7 +1827,7 @@ function patternsOf(s){
   const edges = win.filter(edge), nearHol = edges.filter(x => DAY_MISS[x.c]===1), allR = absent.length / win.length;
   if(nearHol.length >= 2 && nearHol.length/edges.length >= Math.max(0.5, 3*allR)) add('hol', 'Round holidays', `Off just before or after a holiday or INSET day: ${nearHol.length} of ${edges.length} times`, 3);
   // 4. half days
-  const halves = win.filter(x => DAY_MISS[x.c]===0.5);
+  const halves = win.filter(x => x.c==='H');   // late after the register closed (h) has its own pattern below
   if(halves.length >= 4 && halves.length >= 0.06*win.length) add('half', 'Half days', `${halves.length} half days missed (appointments, arriving late or leaving early?)`, 5);
   // 5. single days vs blocks
   const runs = []; let cur = 0;
@@ -3749,8 +3749,8 @@ function showFormPicker(forms){
 }
 /* ---------- presentation demo: fresh made-up data, frozen clock, one-click role switch ---------- */
 const DEMO_YEAR = 'Year 8';
-// Ava Whiston (Year 8): a case to open in the demo. Around 92% and nowhere near the old paper sheets, but slipping fast:
-// off on the days she has Food technology, and late after the register closes on Tuesdays (a young carer?)
+// Ava Whiston (Year 8): a case to open in the demo. Above 90% on Day 1, just under it on Day 2 (so the paper sheet makes her
+// look "1 day off 90%, nearly there"), but slipping fast: off on Food technology days and late on Tuesdays (a young carer?)
 const DEMO_CASE = 357;
 function demoCase(){
   const id = String(DEMO_CASE), d = state.days, U = state.uploads; if(!d || !U.length) return;
@@ -3758,13 +3758,15 @@ function demoCase(){
   const lastOf = w => past.filter(x => parseISO(x).getDay()===w).reverse();
   const thu = lastOf(4), tue = lastOf(2), miss = {};
   [0, 1, 2, 4].forEach(i => { if(thu[i]) miss[thu[i]] = 'A'; });   // Food technology days: 2 of the last fortnight, 1 the fortnight before, 1 earlier
-  [0, 1, 2].forEach(i => { if(tue[i]) miss[tue[i]] = 'h'; });       // late after the register closed, the last three Tuesdays
+  [0, 1, 2, 3].forEach(i => { if(tue[i]) miss[tue[i]] = 'h'; });    // late after the register closed, the last four Tuesdays
+  if(past[3]) miss[past[3]] = 'A';                                   // one day off ill in the first week of term
   d.codes[id] = d.dates.map(x => miss[x] || 'P').join('');
   const lost = c => c==='A' ? 1 : c==='h' ? 0.5 : 0;
   U.forEach(u => { const r = u.rows[id]; if(!r) return;
     const upto = d.dates.filter(x => x <= u.date);
     u.rows[id] = {...r, P: upto.length, A: upto.length - upto.reduce((a, x) => a + lost(miss[x]), 0), u: upto.filter(x => miss[x]==='h').length}; });
   if(state.members.da17) delete state.members.da17[id];
+  state.firstListed[id] = dataDay;   // dropped below 90% in the latest import
 }
 function startDemo(role){
   seed(); TT = null; TT_META = null; state.demo = true; demoCase(); demoStory();
@@ -3778,9 +3780,9 @@ function demoStory(){
   const U = state.uploads, d2 = U[U.length-1], d1 = U[U.length-2], back = n => schoolDaysBack(d2.date, n)[n-1];
   const near = r => !!r && r.P>0 && r.A/r.P < 0.9 && daysNeeded(r.A, r.P, 0.9) <= 6;
   const pc = r => r.A/r.P*100, mOf = r => MILESTONES.find(m => pc(r) < m - 1e-9) || 95;
-  const ys = Object.values(d2.rows).filter(r => r.year===Y && r.P>0 && r.id!==DEMO_CASE).sort((a,b) => daysNeeded(a.A,a.P,.9)-daysNeeded(b.A,b.P,.9) || pc(b)-pc(a) || a.name.localeCompare(b.name));
+  const ys = Object.values(d2.rows).filter(r => r.year===Y && r.P>0).sort((a,b) => daysNeeded(a.A,a.P,.9)-daysNeeded(b.A,b.P,.9) || pc(b)-pc(a) || a.name.localeCompare(b.name));
   const ids = new Set(ys.map(r => String(r.id)));
-  state.log = state.log.filter(l => !ids.has(String(l.sid)) && l.sid!==DEMO_CASE);
+  state.log = state.log.filter(l => !ids.has(String(l.sid)));
   // nobody is covering another year group in the demo, so the lists are just this year's
   if(pl) state.settings.delegations = (state.settings.delegations||[]).filter(d => !d.to.some(t => t.email===pl.email));
   const add = (r, type, date, extra) => state.log.push(Object.assign({sid:r.id, type, date, staff:who, t:Date.parse(date+'T12:00:00')}, extra||{}));
@@ -3808,9 +3810,6 @@ function demoStory(){
   const stray = ys.filter(r => !onSheet.has(r.id) && pc(r) >= 90 && info(r).outstanding && info(r).list!=='reward');
   stray.sort((a,b) => (info(b).proj && info(b).proj.risk) - (info(a).proj && info(a).proj.risk) || pc(a) - pc(b));   // the one closest to 90% stays
   stray.slice(1).forEach(r => add(r, 'checkin', back(1)));
-  // Ava: met a week and a half ago while she was still above 94% (aim for 95%), checked in on since, and still dropping
-  const ava = d2.rows[DEMO_CASE];
-  if(ava && ava.year===Y){ add(ava, 'goal', back(7), {m:95, reward:rw(95)}); add(ava, 'checkin', back(4)); state.log.sort((a,b) => a.date<b.date?-1:a.date>b.date?1:0); }
   invalidate();
 }
 function demoSignIn(role){
