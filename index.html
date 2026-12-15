@@ -3744,11 +3744,46 @@ function showFormPicker(forms){
   $('tutorGo').textContent = 'This is my form';
 }
 /* ---------- presentation demo: fresh made-up data, frozen clock, one-click role switch ---------- */
-const DEMO_YEAR = 'Year 11';
+const DEMO_YEAR = 'Year 8';
 function startDemo(role){
-  seed(); TT = null; TT_META = null; state.demo = true;
+  seed(); TT = null; TT_META = null; state.demo = true; demoStory();
   Object.assign(state.settings, {clock:'demo', clockDay:'3', clockTime:'10:45'});
   invalidate(); save(); demoSignIn(role || 'pl');
+}
+// The demo year group's records tell the same story as the printed "Goal Seek" sheets (built from this same data):
+// Day 1 = the upload before last, Day 2 = the last one; the sheet listed everyone below 90% within 6 days of it.
+function demoStory(){
+  const Y = DEMO_YEAR, pl = state.staff.find(x => x.role==='pl' && x.year===Y), who = pl ? pl.name : 'Pastoral Leader';
+  const U = state.uploads, d2 = U[U.length-1], d1 = U[U.length-2], back = n => schoolDaysBack(d2.date, n)[n-1];
+  const near = r => !!r && r.P>0 && r.A/r.P < 0.9 && daysNeeded(r.A, r.P, 0.9) <= 6;
+  const pc = r => r.A/r.P*100, mOf = r => MILESTONES.find(m => pc(r) < m - 1e-9) || 95;
+  const ys = Object.values(d2.rows).filter(r => r.year===Y && r.P>0).sort((a,b) => daysNeeded(a.A,a.P,.9)-daysNeeded(b.A,b.P,.9) || pc(b)-pc(a) || a.name.localeCompare(b.name));
+  const ids = new Set(ys.map(r => String(r.id)));
+  state.log = state.log.filter(l => !ids.has(String(l.sid)));
+  // nobody is covering another year group in the demo, so the lists are just this year's
+  if(pl) state.settings.delegations = (state.settings.delegations||[]).filter(d => !d.to.some(t => t.email===pl.email));
+  const add = (r, type, date, extra) => state.log.push(Object.assign({sid:r.id, type, date, staff:who, t:Date.parse(date+'T12:00:00')}, extra||{}));
+  const rw = m => (rewardsFor(m)[0]||{name:'Reward given'}).name;
+  const day1 = ys.filter(r => near(d1.rows[r.id])), on1 = new Set(day1.map(r => r.id));
+  // Day 1: the pastoral leader got round to most of the sheet, but not everyone (every third one was missed)
+  day1.forEach((r, i) => { if(i % 3 !== 1) add(r, 'goal', d1.date, {m:90, reward:rw(90)}); });
+  // Day 2's newcomers and Day 1's missed students stay untouched, so they are "New to list" today
+  const onSheet = new Set([...on1, ...ys.filter(r => near(r)).map(r => r.id)]);
+  const rest = ys.filter(r => !onSheet.has(r.id));
+  // rewards agreed a couple of weeks ago by students who have since passed 90%: they've dropped off every paper list
+  rest.filter(r => pc(r) >= 90 && pc(r) < 93).slice(0, 2).forEach(r => { add(r, 'goal', back(11), {m:90, reward:rw(90)}); add(r, 'checkin', back(7)); });
+  // met more than a week ago and not seen since: check-ins due
+  const below = rest.filter(r => pc(r) < 90);
+  below.slice(0, 3).forEach(r => add(r, 'goal', back(8), {m:mOf(r), reward:rw(mOf(r))}));
+  // everyone else in the year below 90% is already being looked after: met, and checked in on recently
+  below.slice(3).forEach(r => { add(r, 'goal', back(12), {m:mOf(r), reward:rw(mOf(r))}); add(r, 'checkin', back(1)); });
+  state.log.sort((a,b) => a.date<b.date?-1:a.date>b.date?1:0);
+  invalidate();
+  // anyone above 90% still showing (the app's own early warnings): keep one, quietly check in on the rest
+  const stray = ys.filter(r => !onSheet.has(r.id) && pc(r) >= 90 && info(r).outstanding && info(r).list!=='reward');
+  stray.sort((a,b) => (info(b).proj && info(b).proj.risk) - (info(a).proj && info(a).proj.risk));
+  stray.slice(1).forEach(r => add(r, 'checkin', back(1)));
+  invalidate();
 }
 function demoSignIn(role){
   realUser = null; showSection('lists');
