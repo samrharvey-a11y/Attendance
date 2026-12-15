@@ -1029,7 +1029,9 @@ const SUBJ = {
   Ma:{n:'Maths',r:['M1','M2','M3','M4','M5','M6']}, En:{n:'English',r:['E1','E2','E3','E4','E5']},
   Sc:{n:'Science',r:['S1','S2','S3','S4','S5','S6']}, Hi:{n:'History',r:['H1','H2']}, Gg:{n:'Geography',r:['G1','G2']},
   Pe:{n:'PE',r:['Sports hall','Gym']}, Ar:{n:'Art',r:['A1']}, Cp:{n:'Computing',r:['C1','C2']},
-  Fr:{n:'French',r:['L1','L2']}, Re:{n:'RE',r:['R1']}, Dt:{n:'Technology',r:['T1','T2']}, Mu:{n:'Music',r:['Mu1']}};
+  Fr:{n:'French',r:['L1','L2']}, Re:{n:'RE',r:['R1']}, Dt:{n:'Technology',r:['T1','T2']}, Mu:{n:'Music',r:['Mu1']}, Ft:{n:'Food technology',r:['T3']}};
+// a few made-up students sit in a different set for a subject (day 1-5, period: subject code)
+const TT_SWAP = {357: {2:{P1:'Sc'}, 4:{P3:'Ft', P4:'Ft'}}};
 const CYCLE = ['Ma','En','Sc','Hi','Ma','Pe','En','Sc','Gg','Cp','Fr','Ma','Re','Sc','En','Ar','Dt','Mu','Sc','En','Ma','Fr','Pe','Hi','Gg'];
 const SIXTH = ['Chemistry','Biology','Psychology','Maths','English Lit','History','Business','Sociology'];
 function yearNum(y){ const m=String(y).match(/\d+/); return m?+m[0]:0; }
@@ -1064,7 +1066,7 @@ function lessonFor(s, day, pk){
   }
   // forms are taught in bands (A, B, C, D), so a year group is spread across different subjects and blocks at any one time
   const band = ((s.tutor||'').replace(/^\d+/,'').charCodeAt(0) || 0) % 4;
-  const code = CYCLE[(y*7 + day*5 + p*3 + band*6) % CYCLE.length];
+  const code = ((TT_SWAP[id]||{})[day]||{})[pk] || CYCLE[(y*7 + day*5 + p*3 + band*6) % CYCLE.length];
   const set = (id % 4) + 1, info = SUBJ[code];
   return {what:info.n, room:info.r[(set+y) % info.r.length], cls:y+String.fromCharCode(64+set)+'/'+code+set};
 }
@@ -3747,8 +3749,25 @@ function showFormPicker(forms){
 }
 /* ---------- presentation demo: fresh made-up data, frozen clock, one-click role switch ---------- */
 const DEMO_YEAR = 'Year 8';
+// Ava Whiston (Year 8): a case to open in the demo. Around 92% and nowhere near the old paper sheets, but slipping fast:
+// off on the days she has Food technology, and late after the register closes on Tuesdays (a young carer?)
+const DEMO_CASE = 357;
+function demoCase(){
+  const id = String(DEMO_CASE), d = state.days, U = state.uploads; if(!d || !U.length) return;
+  const dataDay = U[U.length-1].date, past = d.dates.filter(x => x <= dataDay);
+  const lastOf = w => past.filter(x => parseISO(x).getDay()===w).reverse();
+  const thu = lastOf(4), tue = lastOf(2), miss = {};
+  [0, 1, 2, 4].forEach(i => { if(thu[i]) miss[thu[i]] = 'A'; });   // Food technology days: 2 of the last fortnight, 1 the fortnight before, 1 earlier
+  [0, 1, 2].forEach(i => { if(tue[i]) miss[tue[i]] = 'h'; });       // late after the register closed, the last three Tuesdays
+  d.codes[id] = d.dates.map(x => miss[x] || 'P').join('');
+  const lost = c => c==='A' ? 1 : c==='h' ? 0.5 : 0;
+  U.forEach(u => { const r = u.rows[id]; if(!r) return;
+    const upto = d.dates.filter(x => x <= u.date);
+    u.rows[id] = {...r, P: upto.length, A: upto.length - upto.reduce((a, x) => a + lost(miss[x]), 0), u: upto.filter(x => miss[x]==='h').length}; });
+  if(state.members.da17) delete state.members.da17[id];
+}
 function startDemo(role){
-  seed(); TT = null; TT_META = null; state.demo = true; demoStory();
+  seed(); TT = null; TT_META = null; state.demo = true; demoCase(); demoStory();
   Object.assign(state.settings, {clock:'demo', clockDay:'3', clockTime:'10:45'});
   invalidate(); save(); demoSignIn(role || 'pl');
 }
@@ -3759,9 +3778,9 @@ function demoStory(){
   const U = state.uploads, d2 = U[U.length-1], d1 = U[U.length-2], back = n => schoolDaysBack(d2.date, n)[n-1];
   const near = r => !!r && r.P>0 && r.A/r.P < 0.9 && daysNeeded(r.A, r.P, 0.9) <= 6;
   const pc = r => r.A/r.P*100, mOf = r => MILESTONES.find(m => pc(r) < m - 1e-9) || 95;
-  const ys = Object.values(d2.rows).filter(r => r.year===Y && r.P>0).sort((a,b) => daysNeeded(a.A,a.P,.9)-daysNeeded(b.A,b.P,.9) || pc(b)-pc(a) || a.name.localeCompare(b.name));
+  const ys = Object.values(d2.rows).filter(r => r.year===Y && r.P>0 && r.id!==DEMO_CASE).sort((a,b) => daysNeeded(a.A,a.P,.9)-daysNeeded(b.A,b.P,.9) || pc(b)-pc(a) || a.name.localeCompare(b.name));
   const ids = new Set(ys.map(r => String(r.id)));
-  state.log = state.log.filter(l => !ids.has(String(l.sid)));
+  state.log = state.log.filter(l => !ids.has(String(l.sid)) && l.sid!==DEMO_CASE);
   // nobody is covering another year group in the demo, so the lists are just this year's
   if(pl) state.settings.delegations = (state.settings.delegations||[]).filter(d => !d.to.some(t => t.email===pl.email));
   const add = (r, type, date, extra) => state.log.push(Object.assign({sid:r.id, type, date, staff:who, t:Date.parse(date+'T12:00:00')}, extra||{}));
@@ -3789,6 +3808,9 @@ function demoStory(){
   const stray = ys.filter(r => !onSheet.has(r.id) && pc(r) >= 90 && info(r).outstanding && info(r).list!=='reward');
   stray.sort((a,b) => (info(b).proj && info(b).proj.risk) - (info(a).proj && info(a).proj.risk) || pc(a) - pc(b));   // the one closest to 90% stays
   stray.slice(1).forEach(r => add(r, 'checkin', back(1)));
+  // Ava: met a week and a half ago while she was still above 94% (aim for 95%), checked in on since, and still dropping
+  const ava = d2.rows[DEMO_CASE];
+  if(ava && ava.year===Y){ add(ava, 'goal', back(7), {m:95, reward:rw(95)}); add(ava, 'checkin', back(4)); state.log.sort((a,b) => a.date<b.date?-1:a.date>b.date?1:0); }
   invalidate();
 }
 function demoSignIn(role){
