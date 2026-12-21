@@ -658,7 +658,7 @@ body.training header{box-shadow:inset 0 -4px 0 #f2c230}
         <option value="name">By surname</option>
       </select>
       <select id="fCheck" style="display:none"><option value="">Any check-in status</option><option value="not">Not checked in (due)</option><option value="done">Checked in (up to date)</option><option value="today">Done today</option><option value="finished">Had all their check-ins</option></select>
-      <label class="toggle" id="dueWrap"><input type="checkbox" id="fDue"> Show students not due yet</label>
+      <label class="toggle" id="dueWrap"><input type="checkbox" id="fDue"> Show students not due yet or long-term off</label>
     </div>
     <div class="cards" id="cards"></div>
     <div id="vpWrap" style="display:none">
@@ -992,7 +992,7 @@ const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const nice = s => { const d = parseISO(s); return DOW[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()]; };
 const niceY = s => { const d = parseISO(s); return d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear(); };
-const TODAY = iso(new Date());
+let TODAY = iso(new Date());   // moved on by checkDay() if the app is left open overnight
 
 function exampleClosed(){
   const c = {};
@@ -1351,6 +1351,7 @@ function ciSteps(){
   return st.ciSteps.map(n => Math.max(1, Math.round(+n || 1)));
 }
 function normaliseState(){
+  if(API) noteSettings();
   state.settings.groups ||= DEFAULT_GROUPS.map(g=>({...g}));
   state.members ||= {};
   if(state.targets && Object.keys(state.targets).length && !state.members.da17){ state.members.da17 = state.targets; }   // the old single target group becomes DA-17
@@ -1374,7 +1375,7 @@ function call(fn, ...args){ pending++; writeSeq++;
 const OUTBOX_KEY = 'attendanceMilestones.outbox';
 let outbox = (() => { try { return JSON.parse(localStorage.getItem(OUTBOX_KEY)||'[]'); } catch(e){ return []; } })();
 const saveOutbox = () => { try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(outbox)); } catch(e){} renderOutbox(); };
-const noSignal = e => !navigator.onLine || /network|connection|failed to fetch|timed? ?out|HTTP 0|offline/i.test(String(e && e.message || e));
+const noSignal = e => !navigator.onLine || /network|connection|failed to fetch|timed? ?out|HTTP 0|offline|simultaneous|too many|try again|server error|unavailable|rate limit/i.test(String(e && e.message || e));   // or Google is busy: keep it and try again
 function callQuiet(fn, ...args){ return new Promise((res, rej) => API.withSuccessHandler(res).withFailureHandler(rej)[fn](...args)); }
 function renderOutbox(){ const el = $('outboxNote'); if(!el) return; el.style.display = outbox.length ? '' : 'none'; el.textContent = outbox.length ? `⟳ ${outbox.length} waiting to send` : ''; }
 function addLog(entry){
@@ -1382,18 +1383,23 @@ function addLog(entry){
   state.log.push(entry); touchStudent(entry.sid); save();
   if(API){ pending++; writeSeq++;
     const sent = Object.assign({}, entry, {time: new Date(entry.t).toTimeString().slice(0,5)});
-    callQuiet('addLog', sent).then(() => { pending--; }).catch(e => { pending--;
-      if(noSignal(e)){ outbox.push({fn:'addLog', args:[sent]}); saveOutbox(); toast('No signal: saved on this device. It will send when you are back online.'); }
+    inFlight[sent.id] = callQuiet('addLog', sent).then(() => { pending--; delete inFlight[sent.id]; }).catch(e => { pending--; delete inFlight[sent.id];
+      if(noSignal(e)){ outbox.push({fn:'addLog', args:[sent]}); saveOutbox(); toast(navigator.onLine ? 'Saved on this device: it will send in a moment.' : 'No signal: saved on this device. It will send when you are back online.'); }
       else { serverError(e); const i = state.log.indexOf(entry); if(i>=0) state.log.splice(i,1); renderAll(); } }); }
   return entry;
 }
 function removeLog(entry){
   const i = state.log.indexOf(entry); if(i>=0) state.log.splice(i,1); touchStudent(entry.sid); save();
   if(!API || !entry.id) return;
-  const q = outbox.findIndex(x => x.fn==='addLog' && x.args[0].id===entry.id);
-  if(q >= 0){ outbox.splice(q, 1); saveOutbox(); return; }   // never sent, so nothing to undo on the server
-  callQuiet('removeLog', entry.id).catch(e => { if(noSignal(e)){ outbox.push({fn:'removeLog', args:[entry.id]}); saveOutbox(); } else serverError(e); });
+  pending++; writeSeq++;
+  // if the save is still on its way, wait for it: otherwise the undo could arrive first and the tick would stay
+  Promise.resolve(inFlight[entry.id]).then(() => {
+    const q = outbox.findIndex(x => x.fn==='addLog' && x.args[0].id===entry.id);
+    if(q >= 0 && !(flushing && q===0)){ outbox.splice(q, 1); saveOutbox(); return; }   // never sent, so nothing to undo on the server
+    return callQuiet('removeLog', entry.id).catch(e => { if(noSignal(e)){ outbox.push({fn:'removeLog', args:[entry.id]}); saveOutbox(); } else serverError(e); });
+  }).then(() => { pending--; });
 }
+const inFlight = {};
 let flushing = false;
 async function flushOutbox(){
   if(!API || flushing || !outbox.length || !navigator.onLine) return;
@@ -1409,7 +1415,14 @@ async function flushOutbox(){
 }
 setInterval(flushOutbox, 20000);
 window.addEventListener('online', () => setTimeout(flushOutbox, 1500));
-function saveSettings(){ save(); if(API) call('saveSettings', state.settings); }
+let savedSettings = {};   // each setting as the server last had it, so only the ones changed here are sent
+function noteSettings(){ savedSettings = {}; Object.keys(state.settings).forEach(k => savedSettings[k] = JSON.stringify(state.settings[k])); }
+function saveSettings(){
+  save(); if(!API) return;
+  const keys = Object.keys(state.settings).filter(k => JSON.stringify(state.settings[k]) !== savedSettings[k]); if(!keys.length) return;
+  const part = {}; keys.forEach(k => part[k] = state.settings[k]); noteSettings();
+  call('saveSettings', part, keys).catch(() => {});
+}
 function setTargets(ids, on, group){   // one request for any number of students
   group = group || 'da17';
   const m = state.members[group] ||= {};
@@ -1438,20 +1451,32 @@ function unpackSnaps(pk){
   pk.days.forEach(day => {
     if(day.step == null){ P = day.P.slice(); A = day.A.slice(); U = day.U.slice(); }
     else for(let i = 0, k = 0; i < pk.ids.length; i++, k += 3){ P[i] += parseInt(day.step[k], 36)/2; A[i] += parseInt(day.step[k+1], 36)/2; if(U[i]!=null) U[i] += parseInt(day.step[k+2], 36); }
+    (day.fix||[]).forEach(f => { const i = f[0]; P[i] = f.length > 1 ? f[1] : null; A[i] = f.length > 1 ? f[2] : null; U[i] = f.length > 3 ? f[3] : null; });
     const d = {}; pk.ids.forEach((id, i) => { if(P[i]!=null) d[id] = U[i]==null ? [P[i], A[i]] : [P[i], A[i], U[i]]; });
     out.push({date: day.date, d});
   });
   return out;
 }
+let serverVer = null, lastFull = 0, bootTries = 0;
 function bootFromServer(silent){
-  const seq = writeSeq, who = user && user.email;
+  const seq = writeSeq, who = user && user.email, view = currentView;
   if(!silent) $('loading').classList.add('on');
+  // a background refresh asks only for what has changed since last time (everything, once every half hour)
+  const light = silent && serverVer && state && Date.now() - lastFull < 1800000;
   API.withSuccessHandler(b => {
     if(silent){
       // skip this refresh if something was saved meanwhile, or the person is in the middle of something
-      if(b.error || seq!==writeSeq || pending || !refreshSafe() || (b.user && b.user.email)!==who) return;
+      if(b.error || seq!==writeSeq || pending || !refreshSafe() || view!==currentView || (!b.same && (b.user && b.user.email)!==who)) return;
     }
-    lastFetch = Date.now();
+    lastFetch = Date.now(); bootTries = 0;
+    if(b.ver) serverVer = b.ver;
+    if(b.same) return;                       // nothing has changed
+    if(b.logOnly){                           // only ticks have changed
+      state.log = unpackLog(b.logPacked).concat(b.practiceLog || []);
+      outbox.filter(x => x.fn==='addLog').forEach(x => { if(!state.log.some(l => l.id===x.args[0].id)) state.log.push(x.args[0]); });
+      renderAll(); return;
+    }
+    lastFull = Date.now();
     $('loading').classList.remove('on');
     if(b.error){ $('loading').classList.add('on'); $('loadingMsg').textContent = b.error; return; }
     // rebuild each day's rows from today's student details plus the compact history
@@ -1467,7 +1492,7 @@ function bootFromServer(silent){
     }
     if(b.snapsPacked) b.snaps = unpackSnaps(b.snapsPacked);
     const info0 = {}; (b.current||[]).forEach(s => info0[s.id] = s);
-    const uploads = (b.snaps||[]).map(sn => { const rows = {}; Object.keys(sn.d).forEach(id => { const c = info0[id]; if(c) rows[id] = {...c, P:sn.d[id][0], A:sn.d[id][1], u: sn.d[id].length > 2 ? sn.d[id][2] : null}; }); return {date:sn.date, rows}; });
+    const uploads = (b.snaps||[]).map((sn, i, a) => { const rows = {}, newest = i===a.length-1; Object.keys(sn.d).forEach(id => { const c = info0[id], v = sn.d[id]; if(c) rows[id] = newest ? {...c, P:v[0], A:v[1], u: v.length > 2 ? v[2] : null} : {id, P:v[0], A:v[1], u: v.length > 2 ? v[2] : null}; }); return {date:sn.date, rows}; });
     state = {settings:b.settings, uploads, firstListed:b.firstListed||{}, log:b.log||[], members:b.members||{}, staff:b.staff||[], people:b.people||[], cover:b.cover||{}, days:b.days||{dates:[],codes:{}}, tutors:b.tutors||{}, lastImport:b.lastImport||'', staffCodesCount: b.staffCodes ? b.staffCodes.count : 0, importError:b.importError||''};
     if(b.training){ state.training = true; state.trainingSource = 'real'; state.log = state.log.concat(b.practiceLog || []); }
     user = b.user; viewOptions = b.viewOptions || null;
@@ -1487,8 +1512,23 @@ function bootFromServer(silent){
     if(vpLike(user.role) && !bootedOnce){ curList = 'all'; document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x.dataset.l==='all')); }
     bootedOnce = true;
     renderAll();
-  }).withFailureHandler(e => { if(!silent) $('loadingMsg').textContent = 'Couldn\'t load: ' + (e.message||e); }).getBootstrap(currentView);
+  }).withFailureHandler(e => {
+    if(silent) return;
+    if(noSignal(e) && bootTries < 4){ bootTries++; $('loadingMsg').textContent = 'Google is busy or the signal is weak. Trying again…'; setTimeout(() => bootFromServer(), 1500*bootTries + Math.random()*1500); return; }
+    bootTries = 0; $('loadingMsg').innerHTML = 'Couldn\'t load: ' + esc(e.message||e) + '<br><button class="btn primary" style="margin-top:14px" id="loadAgain">Try again</button>';
+    $('loadAgain').onclick = () => { $('loadingMsg').textContent = 'Loading…'; bootFromServer(); };
+  })[light ? 'getUpdates' : 'getBootstrap'](currentView, light ? serverVer : undefined);
 }
+// left open overnight (easily done with a phone app): move on to the new day, so ticks are dated correctly
+function checkDay(){
+  const t = iso(new Date()); if(t===TODAY) return;
+  TODAY = t; invalidate();
+  if(!user || !state) return;
+  if(API) bootFromServer(); else renderAll();
+}
+setInterval(checkDay, 20000);
+document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible') checkDay(); });
+window.addEventListener('focus', checkDay);
 // is it safe to redraw with fresh data? not while typing, editing settings or mid-way through a form
 function refreshSafe(){
   const a = document.activeElement;
@@ -1505,9 +1545,9 @@ setInterval(() => { if(document.visibilityState==='visible' && Date.now()-lastFe
 document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible' && Date.now()-lastFetch > 30000) refreshNow(); });
 
 /* ---------- calendar maths ---------- */
-const closedOn = s => !!state.settings.closed[s];
+const closedOn = s => !!(state && state.settings && state.settings.closed[s]);   // the made-up data is built before the settings exist
 const isSchoolDay = s => { const w = parseISO(s).getDay(); return w>0 && w<6 && !closedOn(s); };
-function schoolDaysBack(from, n){ const out=[]; let s=from; while(out.length<n){ s=addDays(s,-1); const w=parseISO(s).getDay(); if(w>0&&w<6) out.push(s); } return out; }
+function schoolDaysBack(from, n){ const out=[]; let s=from; for(let i=0; out.length<n && i<400; i++){ s=addDays(s,-1); if(isSchoolDay(s)) out.push(s); } return out; }   // holidays marked in Settings don't count
 function schoolDaysBetween(a,b){ // after a, up to and including b
   let n=0; for(let s=addDays(a,1); s<=b; s=addDays(s,1)) if(isSchoolDay(s)) n++; return n; }
 function nthSchoolDayAfter(a,n){ let s=a, c=0; while(c<n){ s=addDays(s,1); if(isSchoolDay(s)) c++; if(s>'2099') break; } return s; }
@@ -1639,8 +1679,8 @@ function infoCalc(s){
   // long-term off: off everyone's lists until the register shows them in school again
   const ltoL = logs.filter(l => l.type==='lto' || l.type==='ltoend').sort((a,b) => a.date<b.date?-1:a.date>b.date?1:(a.t||0)-(b.t||0)).pop();
   let lto = null, back = null;
-  if(ltoL && ltoL.type==='lto'){ const r = ltoReturn(s, ltoL.date); if(r) back = {date:r, since:ltoL.date, by:ltoL.staff}; else lto = ltoL; }
-  const backOpen = !!back && !logs.some(l => l.date >= back.date && ['checkin','goal','reward','tutor','ucheck'].includes(l.type));   // highlighted until someone sees them
+  if(ltoL && ltoL.type==='lto'){ const r = ltoReturn(s, ltoL); if(r) back = {date:r.date, after:r.after, since:ltoL.date, by:ltoL.staff}; else lto = ltoL; }
+  const backOpen = !!back && !logs.some(l => l.date > back.after && ['checkin','goal','reward','tutor','ucheck'].includes(l.type));   // highlighted until someone sees them
   const contacts = logs.filter(l => CONTACT_TYPES.includes(l.type));   // pastoral contacts (not tutor chats, not "not in", not U-code check-ins)
   const last = contacts.length ? contacts[contacts.length-1] : null;
   const sinceContact = last ? schoolDaysBetween(last.date, TODAY >= dataDate() ? TODAY : dataDate()) : null;
@@ -1671,6 +1711,7 @@ function infoCalc(s){
   if(last && !rewardDue && last.date < dataDate()){ const g = uploadOn(last.date).rows[s.id]; if(g && g.P>0){ atGoal = g.A/g.P*100; drop = atGoal - p; offTrack = drop > (+state.settings.offDrop||1) - 1e-9; } }
   const tStatus = !tg ? null : p >= tGoal - 1e-9 ? 'done' : tg.start==null ? 'same' : p > tg.start + 0.05 ? 'up' : p < tg.start - 0.05 ? 'down' : 'same';
   if(list==='check' && finished && !offTrack) list = null;
+  if(lto && lto.date < TODAY) list = null;   // long-term off: not waiting for anyone, so not counted as overdue or not met
   const checkDue = list==='check' && (offTrack || backOpen || sinceContact==null || sinceContact >= gap);
   // ticked off today: what was done, and on which list it counts
   const todays = logs.filter(l => l.date===TODAY);
@@ -1684,7 +1725,8 @@ function infoCalc(s){
   else if(lto && lto.date===TODAY && list){ doneOn = list; doneHow = 'lto'; }
   else if(notinToday && list){ doneOn = list; doneHow = 'notin'; }
   const outstanding = !!list && !lto && doneOn!==list && (list!=='check' || checkDue);
-  const overdue = !outstanding ? null : list==='new' ? (first && first < TODAY ? schoolDaysBetween(first, TODAY) : 0)
+  const since = outstanding && list==='new' ? listedSince(s) : null;   // when a new student came onto the list
+  const overdue = !outstanding ? null : backOpen ? schoolDaysBetween(back.date, TODAY) : list==='new' ? (since < TODAY ? schoolDaysBetween(since, TODAY) : 0)
     : list==='check' && sinceContact!=null && sinceContact >= gap ? sinceContact - gap : 0;
   const streak = streakDays(s.id);
   const prev = prevUpload() && prevUpload().rows[s.id];
@@ -1710,17 +1752,30 @@ function infoCalc(s){
 }
 
 const CONTACT_TYPES = ['checkin','goal','reward'];
-// the first upload after they were marked long-term off in which they had attended more (a session or more): they are back
-function ltoReturn(s, date){
-  const k = 'ltor:'+s.id+':'+date; if(MEMO[k] !== undefined) return MEMO[k];
-  const ups = state.uploads, base = (uploadOn(date)||{rows:{}}).rows[s.id];
-  let r = null;
-  if(base) for(const u of ups){ if(u.date <= date) continue; const x = u.rows[s.id]; if(x && x.A > base.A + 0.01){ r = u.date; break; } }
-  return MEMO[k] = r;
+// the first upload after they were marked long-term off in which they had attended more (a session or more): they are back.
+// Their days present are saved with the mark, so this still works months later. after = the last day they were still off.
+function ltoReturn(s, l){
+  const k = 'ltor:'+s.id+':'+l.id; if(MEMO[k] !== undefined) return MEMO[k];
+  const later = state.uploads.filter(u => u.date > l.date && u.rows[s.id]), on = state.uploads.find(u => u.date===l.date);
+  const base = l.m != null ? l.m : on && on.rows[s.id] ? on.rows[s.id].A : later.length ? later[0].rows[s.id].A : null;
+  let after = l.date;
+  if(base != null) for(const u of later){ if(u.rows[s.id].A > base + 0.01) return MEMO[k] = {date:u.date, after}; after = u.date; }
+  return MEMO[k] = null;
+}
+// for a student nobody has met yet: the day they came onto the list, from the history (or the day they joined a group)
+function listedSince(s){
+  const st = state.settings, L = daysLeft(), joined = groupList().filter(isManualGroup).map(g => ((state.members[g.id]||{})[s.id]||{}).date).filter(Boolean).sort()[0] || null;
+  const near = groupList().filter(g => g.type==='near');
+  const on = r => { const p = pct(r); if(p==null) return false;
+    if(st.tmode==='pct' ? p < +st.tPct : st.tmode==='days' ? r.P - r.A > +st.tDays : st.tmode==='near' ? (() => { const m = MILESTONES.find(m => p < m - 1e-9), n = m ? daysNeeded(r.A, r.P, m/100) : null; return n > 0 && n <= +st.tNear && n <= L; })() : false) return true;
+    return near.some(g => { const x = daysToAbove(r.A, r.P, (+g.pct||90)/100); return x > 0 && x < (+g.days||6); }); };
+  let d = null;
+  for(let i = state.uploads.length - 1; i >= 0; i--){ const r = state.uploads[i].rows[s.id]; if(!r || !on(r)) break; d = state.uploads[i].date; }
+  return [d, joined].filter(Boolean).sort()[0] || dataDate();
 }
 function markLTO(id){
   const s = curUpload().rows[id]; if(!s) return;
-  lastAction = addLog({sid:s.id, type:'lto', date:TODAY, staff:user.name, t:Date.now()});
+  lastAction = addLog({sid:s.id, type:'lto', m:s.A, date:TODAY, staff:user.name, t:Date.now()});
   toast(`${s.name.split(', ').reverse().join(' ')}: long-term off until they're back in school`);
   renderAll();
 }
@@ -1766,7 +1821,7 @@ function uInfo(s){
     const from0 = step===0 ? trigDate : logs[logs.length-1].date;
     due = steps[step] ? nthSchoolDayAfter(from0, steps[step]) : from0;
     outstanding = due <= TODAY && !doneToday && !info(s).lto;
-    if(outstanding) overdue = due < TODAY ? schoolDaysBetween(due, TODAY) : 0;
+    if(outstanding){ const bk = info(s).back, d0 = bk && bk.date > due ? bk.date : due; overdue = d0 < TODAY ? schoolDaysBetween(d0, TODAY) : 0; }   // not counting a long absence
   }
   return MEMO[k] = {now, total:s.u, base, from, min, steps, N, step, rounds, doneN, triggered, trigDate, due, outstanding, overdue, doneToday, last: logs[logs.length-1]||null};
 }
@@ -1971,6 +2026,7 @@ function goalShort(f){
 }
 const streakTxt = f => f.streak.days>=3 ? `<span class="streak">In every day: ${String(f.streak.days).replace('.5','½')}${f.streak.capped?'+':''} days</span>` : '';
 function statusShort(f){
+  if(f.lto) return `<span class="st">Long-term off since ${nice(f.lto.date)}</span>`;
   if(f.offTrack) return `<span class="st bad">Declining ▼${f.drop.toFixed(1)}</span>`;
   if(!f.activeGoal) return `<span class="st warn">Needs goal</span>`;
   if(f.checkDue) return `<span class="st warn">Due</span>`;
@@ -1999,7 +2055,7 @@ function renderLists(){
   ['new','reward','check'].forEach(k => { const b = document.querySelector('#seg button[data-l='+k+'] .count'); b.classList.toggle('zero', !counts[k]); b.title = counts[k] ? counts[k]+' still to do today' : 'All done'+(doneN[k]?': '+doneN[k]+' ticked off today':''); if(!counts[k] && doneN[k]) b.textContent = '✓'; });
   const onList = all.filter(x=>x.f.list).length;
   renderStale();
-  $('databar').innerHTML = esc(`${daysLeft()} school days left · data from ${nice(dataDate())}`) + (API && lastFetch ? ` · <span title="Colleagues' changes appear within a couple of minutes">updated ${new Date(lastFetch).toTimeString().slice(0,5)}</span>` : '') + (API && vpLike(user.role) && state.importError ? ` · <span style="color:var(--bad)">⚠ Synergy import failed: see Settings</span>` : '');
+  $('databar').innerHTML = esc(`${daysLeft()} school days left · data from ${nice(dataDate())}`) + (API && lastFetch ? ` · <span title="Colleagues' changes appear within a couple of minutes">updated ${new Date(lastFetch).toTimeString().slice(0,5)}</span>` : '') + (API && vpLike(user.role) && state.importError ? ` · <span style="color:var(--bad)">⚠ The automatic import failed: see Settings</span>` : '');
   $('listhint').innerHTML = esc(LIST_HINT[curList].replace('{n}', ciPlan())) + (jumpFilter==='declining' ? ' <button class="jumpchip" id="jumpClear">Declining only ✕</button>' : '');
   const nf = ['fYear','fTutor','fBand','fBlock','fGroup','fCheck'].filter(id=>$(id).value && $(id).style.display!=='none').length + ($('fDue').checked&&curList==='check'?1:0);
   $('fBtn').textContent = nf ? 'Filter ('+nf+')' : 'Filter';
@@ -2026,7 +2082,7 @@ function renderLists(){
     $('cards').style.display = 'none'; $('vpWrap').style.display = '';
     renderVPTable(r); saveVPView(); return;
   }
-  let rows = curList==='all' ? all.slice() : all.filter(x => x.f.list===curList && (x.f.outstanding || (curList==='check' && fd && x.f.doneOn!=='check')));
+  let rows = curList==='all' ? all.slice() : all.filter(x => (x.f.list===curList && (x.f.outstanding || (curList==='check' && fd && x.f.doneOn!=='check'))) || (curList==='check' && fd && x.f.lto && !x.f.doneOn));
   let doneRows = curList==='all' ? [] : all.filter(x => x.f.doneOn===curList);
   if(q) rows = rows.filter(x => (x.s.name+' '+x.s.tutor).toLowerCase().includes(q));
   if(fy) rows = rows.filter(x => (x.s.year||'No year')===fy);
@@ -2093,9 +2149,9 @@ function undoToday(id, kind){
   toast(`${UNDO_WORD[kind]||'Entry'} removed for ${first}` + (still ? ' (a colleague\'s is still there)' : ''));
   renderAll();
 }
-function markNotIn(id, type){
+function markNotIn(id, type, note){
   const s = curUpload().rows[id]; if(!s) return;
-  lastAction = addLog({sid:s.id, type:type||'notin', date:TODAY, staff:user.name, t:Date.now()});
+  lastAction = addLog(Object.assign({sid:s.id, type:type||'notin', date:TODAY, staff:user.name, t:Date.now()}, note ? {note} : {}));
   toast('Not in today: '+s.name.split(', ').reverse().join(' ')+' comes back tomorrow');
   renderAll();
 }
@@ -2384,7 +2440,8 @@ function renderUSettings(){
   const steps = uSteps();
   $('uStepEdit').innerHTML = steps.map((n,i) => `<div class="row" style="margin:4px 0"><span style="min-width:90px">Check-in ${i+1}</span><input type="number" min="0" step="1" data-ustep="${i}" value="${n}"> <span class="cellmeta">school days ${i===0?'after they reach the number':'after check-in '+i}</span>${steps.length>1?` <button class="btn small danger" data-ustepdel="${i}">✕</button>`:''}</div>`).join('');
   const n = allStudents().filter(s => uInfo(s) && uInfo(s).triggered).length, hasU = allStudents().some(s => s.u!=null);
-  $('uMsg').textContent = hasU ? `${n} student${n===1?'':'s'} on the list with these settings.` : '⚠ No U column in the attendance file yet.';
+  const u0 = (state.uploads.find(u => Object.values(u.rows).some(r => r.u!=null))||{}).date;
+  $('uMsg').textContent = hasU ? `${n} student${n===1?'':'s'} on the list with these settings.` + (st.uFrom && u0 && st.uFrom < u0 ? ` ⚠ The app's U-code records start on ${nice(u0)}, so all of this year's U codes are being counted. Choose ${nice(u0)} or later to count from a date.` : '') : '⚠ No U column in the attendance file yet.';
 }
 $('uFrom').onchange = e => setSetting('uFrom', e.target.value || '');
 $('uMin').onchange = e => setSetting('uMin', Math.max(1, Math.round(+e.target.value||5)));
@@ -2408,13 +2465,6 @@ function setupSettingsPanels(){
     }
   });
 }
-false && (e => {
-  if(e.target.id==='setAll'){ const ps = [...document.querySelectorAll('#s-settings > .panel.cp')], openAll = ps.some(p => p.classList.contains('closed'));
-    ps.forEach(p => { p.classList.toggle('closed', !openAll); setOpen[p.id] = openAll; }); try { localStorage.setItem(SETOPEN_KEY, JSON.stringify(setOpen)); } catch(err){} setupSettingsPanels(); return; }
-  const b = e.target.closest('[data-jumpto]'); if(!b) return;
-  const p = $(b.dataset.jumpto); p.classList.remove('closed'); setOpen[p.id] = true; try { localStorage.setItem(SETOPEN_KEY, JSON.stringify(setOpen)); } catch(err){}
-  p.scrollIntoView({behavior:'smooth', block:'start'});
-});
 
 /* ---------- cover editor (VP) ---------- */
 let covEdit = null, covArmed = null;
@@ -2600,7 +2650,7 @@ function renderStale(){
   if(age < 3){ el.style.display = 'none'; return; }
   el.style.display = '';
   el.innerHTML = `<b>⚠ This data is ${age} school days old</b> (from ${esc(nice(dataDate()))}). Days needed and lists may be wrong. ` +
-    (user && vpLike(user.role) ? (API ? 'Check the Synergy import in Settings, or upload a new file.' : 'Upload a new file in Settings.') : 'Let the Vice Principal know.');
+    (user && vpLike(user.role) ? (API ? 'Check the automatic import in Settings, or upload a new file.' : 'Upload a new file in Settings.') : 'Let the Vice Principal know.');
 }
 
 /* ---------- VP export ---------- */
@@ -2851,7 +2901,7 @@ function renderDetail(){
     ${hasTimetable() ? `<details class="plain" id="ttBox" ${ttOpen2?'open':''}><summary>Timetable</summary><div id="ttDay">${ttDayHTML(s, ttView)}</div></details>` : ''}
     <details class="plain"><summary>History (${f.logs.length})</summary>
     <ul class="hist">${f.logs.slice().reverse().map(l => `<li><span class="d">${nice(l.date)}${logTime(l)?'<br><small>'+logTime(l)+'</small>':''}</span><span>${l.type==='checkin'?'Check-in':l.type==='goal'?'Goal set: '+l.m+'%'+(l.reward?' · agreed reward: '+esc(l.reward):''):l.type==='tutor'?'Tutor spoke to them about '+l.m+'%':l.type==='tutoraway'?'Tutor: not in this week':l.type==='notin'?'Not in today':l.type==='unotin'?'U codes: not in today':l.type==='ucheck'?'U-code check-in'+(l.m!=null?' ('+l.m+' U codes)':''):l.type==='lto'?'Marked long-term off':l.type==='ltoend'?'Put back on the lists (back from long-term absence)':'<b>Reward given: '+l.m+'%'+(l.reward?' · '+esc(l.reward):'')+'</b>'} · ${esc(l.staff)}${l.note?'<br><span class="cellmeta">'+esc(l.note)+'</span>':''}</span></li>`).join('') || '<li class="cellmeta">Nothing logged yet.</li>'}
-      <li><span class="d">${state.firstListed[s.id]?nice(state.firstListed[s.id]):''}</span><span class="cellmeta">First on the list</span></li></ul></details>
+      <li><span class="d">${state.firstListed[s.id]?nice(state.firstListed[s.id]):''}</span><span class="cellmeta">First in the attendance data</span></li></ul></details>
   `;
 }
 
@@ -2863,8 +2913,8 @@ function record(type, rewardName){
   if(note.trim()) entry.note = note.trim();
   if(type==='goal'){ if(pickGoal==null) return; entry.m = pickGoal; if(pickReward) entry.reward = pickReward; }
   if(type==='reward'){ if(!f.rewardDue) return; entry.m = f.activeGoal.m; entry.reward = rewardName || ''; }
+  if(type==='notin'){ if(!f.notinToday) markNotIn(s.id, 'notin', entry.note); return; }
   lastAction = addLog(entry);
-  if(type==='notin'){ if(f.notinToday) return; markNotIn(s.id); return; }
   const label = type==='checkin'?'Check-in logged': type==='goal'?'Goal of '+entry.m+'% set'+(entry.reward?' ('+entry.reward+')':''):(entry.reward||'Reward')+' given for '+entry.m+'%';
   toast(label+' for '+s.name.split(', ').reverse().join(' '));
   pickGoal = null; showPick = false; pickReward = null;
@@ -3402,6 +3452,8 @@ function importRows(lines, date){
   });
   const n = Object.keys(rows).length;
   if(!n){ setMsg('bad','No students found. Check the headings are StudentId, LastName, FirstName, YearGroup, RegGroup, SessionsPresent, SessionsPossible, PP and U.'); return; }
+  const had = state && state.uploads && state.uploads.length ? allStudents().length : 0;
+  if(had >= 50 && n < had*0.7 && !confirm(`This file has ${n} students, but the app has ${had}. Uploading it replaces everyone's figures. Upload it anyway?`)){ setMsg('warn','Not uploaded.'); return; }
   if(API){ setMsg('info','Uploading…'); call('saveUpload', date, Object.values(rows)).then(() => { setMsg('ok', `✓ Uploaded ${n} students for ${niceY(date)}.`); bootFromServer(); }); return; }
   if(state.uploads.some(u=>u.date===date)) state.uploads = state.uploads.filter(u=>u.date!==date);
   state.uploads.push({date, rows}); state.uploads.sort((a,b)=>a.date<b.date?-1:1);
@@ -3580,11 +3632,11 @@ $('impTest').onclick = () => {
       ID: <b>${esc(c.id)}</b> · Name: <b>${esc(c.name)}</b> · Year: <b>${esc(c.year)}</b> · Form: <b>${esc(c.form)}</b> · Present: <b>${esc(c.present)}</b> · Possible: <b>${esc(c.possible)}</b> · DA: <b>${esc(c.da)}</b> · U codes: <b>${esc(c.u||'not found')}</b>${r.sessions ? '<br>Figures are sessions, so they\'ll be halved to give days.' : ''}${miss.length ? '<br>Couldn\'t find: '+miss.join(', ')+'.' : ''}`);
   }).catch(e => impMsg('bad','⚠ '+esc(e.message||e)));
 };
-$('impDaily').onchange = e => { const on = e.target.checked, tm = $('impTime').value || '18:00'; call('setDailyImport', on, tm).then(c => { showImportCfg(c); impMsg('ok', on ? '✓ The app will import from Synergy every school day at about '+tm+'.' : 'Automatic import turned off.'); }).catch(() => { e.target.checked = !on; }); };
+$('impDaily').onchange = e => { const on = e.target.checked, tm = $('impTime').value || '18:00'; call('setDailyImport', on, tm).then(c => { showImportCfg(c); impMsg('ok', on ? '✓ The app will import every school day at about '+tm+'.' : 'Automatic import turned off.'); }).catch(() => { e.target.checked = !on; }); };
 $('impTime').onchange = e => { const tm = e.target.value; if(!tm) return; const h = +tm.slice(0,2), mm = +tm.slice(3);
   const warn = (h*60+mm >= 8*60+50 && h*60+mm < 15*60+30) ? ' ⚠ That is during the school day, so these imports won\'t be used for the day-by-day record.' : '';
   call('setDailyImport', $('impDaily').checked, tm).then(c => { showImportCfg(c); impMsg(warn ? 'warn' : 'ok', ($('impDaily').checked ? '✓ Daily import moved to about '+tm+'.' : '✓ Time saved: '+tm+'. Tick the box to turn the daily import on.') + warn); }); };
-$('importNow').onclick = () => { impMsg('info','Importing from Synergy…'); call('importNow').then(r => { impMsg('ok','✓ '+esc(r)); importCfgLoaded = false; bootFromServer(); }).catch(e => { impMsg('bad','⚠ '+esc(e.message||e)); loadImportCfg(); }); };
+$('importNow').onclick = () => { impMsg('info','Importing…'); call('importNow').then(r => { impMsg('ok','✓ '+esc(r)); importCfgLoaded = false; bootFromServer(); }).catch(e => { impMsg('bad','⚠ '+esc(e.message||e)); loadImportCfg(); }); };
 document.querySelectorAll('input[name=tmode]').forEach(r => r.onchange = () => setSetting('tmode', r.value));
 $('tPct').onchange = e => setSetting('tPct', Math.min(100,Math.max(1,+e.target.value||90)));
 $('tDays').onchange = e => setSetting('tDays', Math.max(0,+e.target.value||0));
@@ -3625,8 +3677,9 @@ $('resetDemo').onclick = () => {
   clearTimeout(resetArmed); resetArmed = null; b.textContent = 'Reset the mock-up to its starting data';
   seed(); TT = null; TT_META = null; renderAll(); setMsg('ok','✓ Mock-up reset to its starting data.');
 };
+const LOG_WORD = {checkin:'Check-in completed', goal:'Goal set', reward:'Reward given', tutor:'Tutor conversation', tutoraway:'Tutor: not in this week', notin:'Not in', ucheck:'U-code check-in', unotin:'Not in (U codes)', lto:'Marked long-term off', ltoend:'Back from long-term absence'};
 $('dlLog').onclick = () => {
-  const rows = [['Date','Student','Year','Tutor','Action','Milestone','Staff','Note']].concat(state.log.map(l => { const s = curUpload().rows[l.sid]||{}; return [l.date, s.name||l.sid, s.year||'', s.tutor||'', l.type==='checkin'?'Check-in completed':l.type==='goal'?'Goal set':'Reward given', l.m?l.m+'%':'', l.staff, l.note||'']; }));
+  const rows = [['Date','Student','Year','Tutor','Action','Milestone','Reward','Staff','Note']].concat(state.log.map(l => { const s = curUpload().rows[l.sid]||{}; return [l.date, s.name||l.sid, s.year||'', s.tutor||'', LOG_WORD[l.type]||l.type, l.m && ['goal','reward','tutor'].includes(l.type) ? l.m+'%' : '', l.reward||'', l.staff, String(l.note||'').replace(/[\t\r\n]+/g,' ')]; }));
   const tsv = rows.map(r => r.join('\t')).join('\n');
   const done = ok => { $('dlLog').textContent = ok ? '✓ Copied. Paste into Excel or Sheets' : 'Copy the log from the box below'; setTimeout(()=>$('dlLog').textContent='Copy activity log', 3000); };
   try{ navigator.clipboard.writeText(tsv).then(()=>done(true), ()=>{ showLog(tsv); done(false); }); }catch(e){ showLog(tsv); done(false); }
