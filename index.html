@@ -1155,8 +1155,9 @@ const isSchoolDayW = s => { const w = parseISO(s).getDay(); return w>0 && w<6; }
 function seed(raw, opt){
   raw = raw || RAW; opt = opt || {};
   const today = TODAY;
+  const wkBack = (from, n) => { let d = from; while(n > 0){ d = addDays(d, -1); if(isSchoolDayW(d)) n--; } return d; };   // weekdays only: the made-up uploads ignore holidays
   // the made-up data runs to the last school day, with uploads 10 and 20 school days before it
-  const dataDay = isSchoolDayW(today) ? today : schoolDaysBack(today, 1)[0], prevDate = schoolDaysBack(dataDay, 10).pop(), olderDate = schoolDaysBack(prevDate, 10).pop();
+  const dataDay = isSchoolDayW(today) ? today : wkBack(today, 1), prevDate = wkBack(dataDay, 10), olderDate = wkBack(prevDate, 10);
   const cur = {}, prev = {};
   const rnd = mulberry(42);
   raw.forEach(([id,year,tutor,P,A,da]) => {
